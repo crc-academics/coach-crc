@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Absen Coach CRC | Code &amp; Robo Champs By Ruangguru</title>
+  <title>Portal Holiday Program Coach | Code &amp; Robo Champs</title>
   <link rel="icon" href="assets/Code_and_Robo_Champs_-_Logo_HD.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -53,7 +53,7 @@
       background-color: var(--paper);
       background-image:
         url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.33 0 0 0 0 0.3 0 0 0 0.08 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"),
-        radial-gradient(rgba(20, 74, 140, 0.26) 1.3px, transparent 1.5px);
+        radial-gradient(rgba(20, 74, 140, 0.24) 1.3px, transparent 1.5px);
       background-size: 180px 180px, 30px 30px;
     }
 
@@ -64,13 +64,9 @@
       color: var(--navy-ink);
     }
     button, select, textarea, input { font: inherit; color: inherit; }
-    button:not(:disabled), select:not(:disabled), a[href] { cursor: pointer; }
+    button:not(:disabled), select:not(:disabled), a[href], label.slot-card, label.chip-check { cursor: pointer; }
     button:disabled { cursor: not-allowed; opacity: 0.55; }
     :focus-visible { outline: 3px solid var(--btn-orange); outline-offset: 2px; }
-    .sr-only {
-      position: absolute; width: 1px; height: 1px; overflow: hidden;
-      clip: rect(0 0 0 0); white-space: nowrap; border: 0;
-    }
 
     /* Decorative CRC brochure backdrop */
     .bg-deco { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
@@ -84,7 +80,7 @@
     .page-wrap {
       position: relative;
       z-index: 1;
-      max-width: 720px;
+      max-width: 780px;
       margin: 0 auto;
       padding: 20px 16px 56px;
     }
@@ -99,7 +95,7 @@
       border: 3px solid var(--navy);
       border-radius: 20px;
       padding: 12px 18px;
-      margin-bottom: 20px;
+      margin-bottom: 16px;
       box-shadow: 0 10px 24px rgba(11, 53, 102, 0.08);
     }
     .brand-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -120,7 +116,7 @@
       font-weight: 600;
     }
 
-    /* Core CRC components */
+    /* Core CRC pills & cards */
     .pill {
       display: inline-flex;
       align-items: center;
@@ -129,12 +125,15 @@
       border-radius: 999px;
       font-family: var(--font-display);
       font-weight: 700;
-      font-size: 0.76rem;
+      font-size: 0.75rem;
       white-space: nowrap;
     }
     .pill-soft { background: var(--c-soft); color: var(--c-ink); }
-    .pill-dark { background: var(--c-ink); color: #fff; }
+    .pill-dark { background: var(--c-ink); color: #FFFFFF; }
     .pill-yellow { background: #FFF1B8; color: var(--navy-ink); border: 2px solid var(--yellow); }
+    .pill-ok { background: #D6F1E0; color: #12673A; }
+    .pill-wait { background: #FEF3C7; color: #92400E; }
+    .pill-miss { background: #F1F5F9; color: #475569; }
 
     .box {
       position: relative;
@@ -143,13 +142,67 @@
       border-radius: var(--r-box);
       padding: 22px 24px;
     }
-    .box + .box { margin-top: 20px; }
     .inner {
       background: #FFFFFF;
       border-radius: var(--r-in);
       padding: 20px;
     }
 
+    /* 3-Step Portal Tabs */
+    .portal-nav {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .tab-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      min-height: 62px;
+      padding: 11px 14px;
+      border-radius: 16px;
+      border: 2.5px solid #D7D4CB;
+      background: #FFFFFF;
+      text-align: left;
+      transition: transform 0.14s ease;
+    }
+    .tab-btn:hover { transform: translateY(-1px); border-color: var(--navy); }
+    .tab-num {
+      font-family: var(--font-display);
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-3);
+    }
+    .tab-label {
+      font-family: var(--font-display);
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: var(--navy-ink);
+      line-height: 1.2;
+    }
+    .tab-btn[aria-selected="true"] {
+      background: var(--navy);
+      border-color: var(--navy);
+      box-shadow: 0 8px 18px rgba(20, 74, 140, 0.22);
+    }
+    .tab-btn[aria-selected="true"] .tab-num { color: var(--yellow); }
+    .tab-btn[aria-selected="true"] .tab-label { color: #FFFFFF; }
+    .tab-btn.tab-green[aria-selected="true"] {
+      background: #12673A;
+      border-color: #12673A;
+      box-shadow: 0 8px 18px rgba(18, 103, 58, 0.22);
+    }
+    .tab-btn.tab-orange[aria-selected="true"] {
+      background: #C2410C;
+      border-color: #C2410C;
+      box-shadow: 0 8px 18px rgba(194, 65, 12, 0.22);
+    }
+
+    /* Avatar & Buttons */
     .avatar {
       width: 48px;
       height: 48px;
@@ -178,7 +231,7 @@
       border: 2px solid transparent;
       font-family: var(--font-display);
       font-weight: 700;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       text-decoration: none;
       transition: transform 0.14s ease, background-color 0.14s ease;
     }
@@ -194,37 +247,34 @@
     .btn-ghost:hover:not(:disabled) { background: #E6EFFA; }
     .btn-block { width: 100%; }
 
-    /* Views */
+    /* Views & Panels */
     .view { display: none; }
     .view.active { display: block; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
 
-    /* Config warning banner (when GAS URL not yet configured) */
+    /* Config / Sync banners */
     .config-banner {
       background: #FFF7ED;
       border: 2px solid #FDBA74;
       border-radius: var(--r-in);
       padding: 12px 16px;
-      margin-bottom: 18px;
-      font-size: 0.86rem;
+      margin-bottom: 16px;
+      font-size: 0.84rem;
       color: #9A3412;
-      display: flex;
+      display: none;
       gap: 10px;
       align-items: flex-start;
     }
+    .config-banner.show { display: flex; }
     .config-banner code {
       background: #FFEDD5;
       padding: 1px 6px;
       border-radius: 6px;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
     }
 
     /* Identity confirmation screen */
-    .confirm-head {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      margin-bottom: 16px;
-    }
     .confirm-title { font-size: 1.35rem; font-weight: 800; color: var(--navy-ink); }
     .confirm-sub { color: var(--ink-2); font-size: 0.92rem; margin-top: 2px; }
     .coach-card {
@@ -235,7 +285,7 @@
       border: 2px solid var(--c-soft);
       border-radius: 14px;
       padding: 16px;
-      margin-bottom: 18px;
+      margin: 16px 0 18px;
     }
     .coach-card-info { min-width: 0; }
     .coach-card-info strong {
@@ -247,7 +297,7 @@
     }
     .coach-card-info span {
       display: block;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       color: var(--ink-2);
       word-break: break-all;
     }
@@ -267,17 +317,19 @@
       gap: 10px;
     }
 
-    /* Active coach strip inside form */
+    /* Active coach strip + Training progress */
     .active-coach-strip {
+      background: #FFFFFF;
+      border: 2px solid #CFE0F5;
+      border-radius: var(--r-in);
+      padding: 12px 14px;
+      margin-bottom: 16px;
+    }
+    .strip-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      background: #FFFFFF;
-      border: 2px solid var(--c-soft);
-      border-radius: var(--r-in);
-      padding: 12px 14px;
-      margin-bottom: 18px;
     }
     .active-coach-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .active-coach-who strong {
@@ -296,6 +348,21 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+    .training-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid #ECEAE4;
+    }
+    .training-strip-label {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--ink-3);
+      margin-right: 4px;
+    }
 
     /* Form header */
     .form-hero { margin-bottom: 18px; }
@@ -305,10 +372,10 @@
       justify-content: space-between;
       gap: 10px;
       flex-wrap: wrap;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
     }
-    .form-hero h1 { font-size: clamp(1.45rem, 4vw, 1.85rem); font-weight: 900; }
-    .form-hero p { font-size: 0.92rem; color: var(--ink-2); margin-top: 4px; }
+    .form-hero h1 { font-size: clamp(1.35rem, 3.8vw, 1.75rem); font-weight: 900; color: var(--c-ink); }
+    .form-hero p { font-size: 0.9rem; color: var(--ink-2); margin-top: 4px; }
 
     /* Form sections & fields */
     .section-label {
@@ -316,36 +383,36 @@
       align-items: center;
       gap: 8px;
       font-family: var(--font-display);
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      color: var(--navy);
-      margin: 22px 0 12px;
+      color: var(--c-ink);
+      margin: 20px 0 12px;
       padding-bottom: 6px;
       border-bottom: 2px solid #F1EFE9;
     }
     .section-label:first-child { margin-top: 0; }
 
-    .field { margin-bottom: 16px; }
+    .field { margin-bottom: 15px; }
     .field:last-child { margin-bottom: 0; }
     .field label {
       display: block;
       font-weight: 700;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       margin-bottom: 6px;
       color: var(--ink);
     }
     .req { color: var(--danger); margin-left: 2px; }
     .hint {
       display: block;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       color: var(--ink-3);
       margin-top: 5px;
     }
     .hint-top {
       display: block;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       color: var(--ink-3);
       margin: -2px 0 7px;
     }
@@ -357,18 +424,17 @@
       background: #FFFFFF;
       border: 2px solid #D7D4CB;
       border-radius: var(--r-ctl);
-      font-size: 0.95rem;
+      font-size: 0.94rem;
       color: var(--ink);
       transition: border-color 0.14s ease, box-shadow 0.14s ease;
     }
     .control:focus {
-      border-color: var(--navy);
+      border-color: var(--c);
       outline: none;
-      box-shadow: 0 0 0 4px rgba(20, 74, 140, 0.16);
+      box-shadow: 0 0 0 4px rgba(20, 74, 140, 0.14);
     }
     .control.is-invalid { border-color: var(--danger); background: #FFFDFD; }
-    .control[readonly] { background: #F8FAFC; color: var(--ink-2); }
-    textarea.control { min-height: 92px; resize: vertical; }
+    textarea.control { min-height: 86px; resize: vertical; }
 
     .grid-2 {
       display: grid;
@@ -385,8 +451,101 @@
     }
     .field-error.show { display: block; }
 
-    .hidden-input { display: none; margin-top: 8px; }
-    .hidden-input.show { display: block; }
+    /* Form 1: Branch & Week Filter + Slot Cards */
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .filter-chip {
+      min-height: 38px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 2px solid #D7D4CB;
+      background: #FFFFFF;
+      font-family: var(--font-display);
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--ink-2);
+    }
+    .filter-chip.active {
+      background: var(--navy);
+      border-color: var(--navy);
+      color: #FFFFFF;
+    }
+
+    .slot-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .slot-card {
+      position: relative;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 14px;
+      border: 2px solid #E3E1DA;
+      background: #FFFFFF;
+      transition: border-color 0.14s ease, background-color 0.14s ease;
+    }
+    .slot-card:hover { border-color: var(--navy); }
+    .slot-card.is-checked {
+      border-color: var(--navy);
+      background: #EFF6FF;
+    }
+    .slot-card input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      margin-top: 2px;
+      accent-color: var(--navy);
+      flex: none;
+    }
+    .slot-body { min-width: 0; flex: 1; }
+    .slot-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .slot-title {
+      font-family: var(--font-display);
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: var(--navy-ink);
+    }
+    .slot-meta {
+      font-size: 0.78rem;
+      color: var(--ink-2);
+      margin-top: 2px;
+    }
+    .slot-who {
+      margin-top: 6px;
+      font-size: 0.74rem;
+      color: var(--ink-3);
+      background: #F8FAFC;
+      border-radius: 8px;
+      padding: 4px 8px;
+    }
+    .slot-who strong { color: var(--navy-ink); }
+    .slot-summary-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: #F8FAFC;
+      border: 1.5px solid #CFE0F5;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--navy-ink);
+    }
 
     /* Photo upload dropzone */
     .geo-note {
@@ -414,7 +573,7 @@
       display: block;
       width: 100%;
       height: auto;
-      max-height: 360px;
+      max-height: 320px;
       object-fit: cover;
     }
     .geo-example figcaption {
@@ -430,28 +589,17 @@
       background: #FFFFFF;
       border-top: 1px solid #ECEAE4;
     }
-    .geo-example figcaption .badge-ok {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 2px 9px;
-      border-radius: 999px;
-      background: #D6F1E0;
-      color: #12673A;
-      font-weight: 700;
-      font-size: 0.74rem;
-    }
 
     .upload-zone {
       position: relative;
-      border: 2.5px dashed var(--navy);
+      border: 2.5px dashed var(--c);
       border-radius: 14px;
       background: #F8FBFF;
-      padding: 22px 16px;
+      padding: 20px 16px;
       text-align: center;
       transition: background-color 0.15s ease, border-color 0.15s ease;
     }
-    .upload-zone.is-dragover { background: #E6EFFA; border-color: var(--btn-orange); }
+    .upload-zone.is-dragover { background: var(--c-tint); border-color: var(--btn-orange); }
     .upload-zone.is-invalid { border-color: var(--danger); background: var(--danger-tint); }
     .upload-zone input[type="file"] {
       position: absolute;
@@ -462,19 +610,19 @@
       cursor: pointer;
     }
     .upload-ic {
-      width: 44px;
-      height: 44px;
+      width: 42px;
+      height: 42px;
       margin: 0 auto 8px;
       border-radius: 12px;
       background: var(--c-soft);
-      color: var(--navy-ink);
+      color: var(--c-ink);
       display: flex;
       align-items: center;
       justify-content: center;
     }
     .upload-ic svg { width: 22px; height: 22px; }
-    .upload-title { font-family: var(--font-display); font-weight: 700; font-size: 0.92rem; color: var(--navy-ink); }
-    .upload-sub { font-size: 0.8rem; color: var(--ink-3); margin-top: 3px; }
+    .upload-title { font-family: var(--font-display); font-weight: 700; font-size: 0.9rem; color: var(--c-ink); }
+    .upload-sub { font-size: 0.78rem; color: var(--ink-3); margin-top: 3px; }
 
     .photo-preview {
       display: none;
@@ -488,7 +636,7 @@
     .photo-preview img {
       display: block;
       width: 100%;
-      max-height: 300px;
+      max-height: 280px;
       object-fit: contain;
       background: #0F172A;
     }
@@ -510,7 +658,19 @@
     }
     .photo-meta-txt span { color: var(--ink-3); }
 
-    /* Alert / Gate banner */
+    /* Live gate hint & alerts */
+    .gate-status-inline {
+      display: none;
+      margin-top: 8px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+    .gate-status-inline.show { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .gate-status-inline.ok { background: #E5F5EB; color: #12673A; border: 1.5px solid #A7DFBE; }
+    .gate-status-inline.blocked { background: var(--danger-tint); color: var(--danger); border: 1.5px solid var(--danger-border); }
+
     .alert-box {
       display: none;
       border-radius: 14px;
@@ -525,13 +685,8 @@
       border: 2px solid var(--danger-border);
       color: var(--danger);
     }
-    .alert-warn {
-      background: #FFF7ED;
-      border: 2px solid #FDBA74;
-      color: #9A3412;
-    }
+    .alert-actions { margin-top: 10px; }
 
-    /* Conditional Soft Gate reason field */
     .soft-gate-box {
       display: none;
       margin-top: 16px;
@@ -582,11 +737,7 @@
       flex: none;
     }
     .check-circle svg { width: 26px; height: 26px; }
-    .receipt-list {
-      display: grid;
-      gap: 10px;
-      margin: 14px 0 20px;
-    }
+    .receipt-list { display: grid; gap: 10px; margin: 14px 0 20px; }
     .receipt-row {
       display: flex;
       justify-content: space-between;
@@ -599,6 +750,7 @@
     .receipt-row dt { color: var(--ink-3); font-weight: 600; flex: none; }
     .receipt-row dd { color: var(--ink); font-weight: 700; text-align: right; word-break: break-word; }
     .receipt-row dd a { color: var(--navy); text-decoration: underline; }
+    .receipt-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
     /* Toast */
     .toast {
@@ -612,7 +764,7 @@
       color: #FFFFFF;
       padding: 11px 18px;
       border-radius: 999px;
-      font-size: 0.86rem;
+      font-size: 0.85rem;
       font-weight: 600;
       box-shadow: 0 10px 24px rgba(11, 53, 102, 0.28);
       transition: opacity 0.2s ease, transform 0.2s ease;
@@ -629,13 +781,14 @@
       color: var(--ink-3);
     }
 
-    @media (max-width: 600px) {
+    @media (max-width: 640px) {
       .page-wrap { padding: 14px 12px 44px; }
       .brand-bar { padding: 10px 14px; border-radius: 16px; }
       .box { padding: 16px; border-radius: 20px; }
-      .inner { padding: 16px; }
-      .grid-2 { grid-template-columns: 1fr; gap: 0; }
-      .confirm-actions { grid-template-columns: 1fr; }
+      .inner { padding: 15px; }
+      .portal-nav { grid-template-columns: 1fr; gap: 8px; }
+      .tab-btn { min-height: 52px; flex-direction: row; align-items: center; gap: 10px; }
+      .grid-2, .slot-grid, .confirm-actions, .receipt-actions { grid-template-columns: 1fr; }
       .submit-bar { flex-direction: column-reverse; align-items: stretch; }
       .submit-bar .btn { width: 100%; }
       .receipt-row { flex-direction: column; gap: 2px; }
@@ -659,43 +812,40 @@
           <img src="assets/Code_and_Robo_Champs_-_Logo_HD.png" width="44" height="36" alt="Code and Robo Champs">
         </div>
         <div class="brand-title">
-          <strong>Absen Coach CRC</strong>
-          <small>Code &amp; Robo Champs · Class Data</small>
+          <strong>Portal Coach Holiday Program</strong>
+          <small>Code &amp; Robo Champs · Robo Sports Fest</small>
         </div>
       </div>
       <span class="pill pill-yellow">Des 2026</span>
     </header>
 
-    <div id="configBanner" class="config-banner" style="display:none;" role="alert">
+    <div id="configBanner" class="config-banner" role="alert">
       <div>
-        <strong>Endpoint GAS belum dipasang.</strong> Deploy <code>code.gs</code> sebagai Web App di akun <code>ahmadyazid.ruangguru@gmail.com</code>, lalu tempel URL-nya ke variabel <code>GAS_WEB_APP_URL</code> di <code>index.html</code> (atau uji lewat parameter <code>?gas=URL_WEB_APP</code>).
+        <strong>Mode Pratinjau (GAS belum dihubungkan).</strong> Deploy <code>code.gs</code> sebagai Web App di akun <code>ahmadyazid.ruangguru@gmail.com</code>, lalu tempel URL-nya ke <code>DEFAULT_GAS_WEB_APP_URL</code> di <code>index.html</code> (atau uji lewat <code>?gas=URL_WEB_APP</code>).
       </div>
     </div>
 
-    <!-- VIEW 1: Konfirmasi Identitas Cache (tampil otomatis jika Nama & Email tersimpan di browser) -->
+    <!-- VIEW 1: Konfirmasi Identitas Cache -->
     <section id="viewConfirm" class="view" aria-label="Konfirmasi akun coach">
       <div class="box c-navy">
         <div class="inner">
-          <div class="confirm-head">
-            <div>
-              <span class="pill pill-soft c-navy" style="margin-bottom:8px;">Akun tersimpan di browser ini</span>
-              <h1 class="confirm-title">Konfirmasi identitas dulu ya</h1>
-              <p class="confirm-sub">Pastikan nama dan email di bawah ini memang akun kamu sebelum mengisi absen kelas.</p>
-            </div>
-          </div>
+          <span class="pill pill-soft c-navy" style="margin-bottom:8px;">Akun tersimpan di browser ini</span>
+          <h1 class="confirm-title">Lanjut pakai akun ini?</h1>
+          <p class="confirm-sub">Identitas ini otomatis dipakai untuk Ketersediaan, Bukti Training, dan Absen Kelas.</p>
 
           <div class="coach-card">
             <span id="confirmAvatar" class="avatar" aria-hidden="true">CC</span>
             <div class="coach-card-info">
               <strong id="confirmName">-</strong>
               <span id="confirmEmail">-</span>
+              <span id="confirmPhone" style="display:none;"></span>
               <span id="confirmBranchChip" class="branch-chip" style="display:none;"></span>
             </div>
           </div>
 
           <div class="confirm-actions">
             <button type="button" id="btnConfirmContinue" class="btn btn-orange">
-              Ya, lanjut sebagai coach ini
+              Ya, lanjut masuk portal
             </button>
             <button type="button" id="btnConfirmSwitch" class="btn btn-ghost">
               Ganti akun
@@ -705,183 +855,383 @@
       </div>
     </section>
 
-    <!-- VIEW 2: Form Absen Coach CRC -->
-    <section id="viewForm" class="view" aria-label="Form Absen Coach CRC">
+    <!-- VIEW 2: Portal 3 Form Holiday Program -->
+    <section id="viewPortal" class="view" aria-label="Portal Holiday Program Coach">
+      <!-- Active Coach Strip + Live Training Status -->
       <div id="activeCoachStrip" class="active-coach-strip" style="display:none;">
-        <div class="active-coach-who">
-          <span id="stripAvatar" class="avatar sm" aria-hidden="true">CC</span>
-          <div style="min-width:0;">
-            <strong id="stripName">-</strong>
-            <small id="stripEmail">-</small>
+        <div class="strip-top">
+          <div class="active-coach-who">
+            <span id="stripAvatar" class="avatar sm" aria-hidden="true">CC</span>
+            <div style="min-width:0;">
+              <strong id="stripName">-</strong>
+              <small id="stripEmail">-</small>
+            </div>
           </div>
+          <button type="button" id="btnStripSwitch" class="btn btn-ghost btn-sm">Ganti akun</button>
         </div>
-        <button type="button" id="btnStripSwitch" class="btn btn-ghost btn-sm">Ganti akun</button>
+        <div id="trainingStrip" class="training-strip">
+          <span class="training-strip-label">Status Training:</span>
+          <span id="badgeBD1" class="pill pill-miss">B-D1: Belum</span>
+          <span id="badgeBD2" class="pill pill-miss">B-D2: Belum</span>
+          <span id="badgeED1" class="pill pill-miss">E-D1: Belum</span>
+          <span id="badgeED2" class="pill pill-miss">E-D2: Belum</span>
+        </div>
       </div>
 
-      <div class="box c-navy">
-        <div class="form-hero">
-          <div class="form-hero-top">
-            <h1>Absen Coach CRC</h1>
-            <span class="pill pill-dark c-navy">Wajib isi semua</span>
+      <!-- 3-Step Tab Bar -->
+      <nav class="portal-nav" role="tablist" aria-label="Menu Form Holiday Program">
+        <button type="button" role="tab" id="tabBtn1" class="tab-btn" aria-selected="true" aria-controls="panel1" data-tab="1">
+          <span class="tab-num">Langkah 1</span>
+          <span class="tab-label">Ketersediaan Sesi</span>
+        </button>
+        <button type="button" role="tab" id="tabBtn2" class="tab-btn tab-green" aria-selected="false" aria-controls="panel2" data-tab="2">
+          <span class="tab-num">Langkah 2</span>
+          <span class="tab-label">Bukti Training</span>
+        </button>
+        <button type="button" role="tab" id="tabBtn3" class="tab-btn tab-orange" aria-selected="false" aria-controls="panel3" data-tab="3">
+          <span class="tab-num">Langkah 3</span>
+          <span class="tab-label">Absen Kelas</span>
+        </button>
+      </nav>
+
+      <!-- Shared Coach Autocomplete Datalist (filled from SSOT 2 via GAS) -->
+      <datalist id="coachMasterList"></datalist>
+
+      <!-- ==================== TAB 1: FORM KETERSEDIAAN ==================== -->
+      <div id="panel1" role="tabpanel" aria-labelledby="tabBtn1" class="tab-panel active">
+        <div class="box c-navy">
+          <div class="form-hero">
+            <div class="form-hero-top">
+              <h1>1. Ketersediaan Mengajar</h1>
+              <span class="pill pill-dark c-navy">Draft ke Coach Data</span>
+            </div>
+            <p>Pilih cabang dan sesi Holiday Program yang bersedia kamu pegang. Daftar cabang dan jam otomatis mengikuti <code>Holiday Program Schedule</code>.</p>
           </div>
-          <p><strong>PASTIKAN YANG TERISI SUDAH BENAR.</strong> Data absen tersimpan ke <code>[Dec-26] - Class Data</code> dan bukti foto otomatis masuk ke Google Drive.</p>
+
+          <form id="formAvail" class="inner" novalidate>
+            <div class="section-label">Identitas Coach</div>
+            <div class="field">
+              <label for="aName">Nama Lengkap Coach Champs <span class="req">*</span></label>
+              <input id="aName" type="text" list="coachMasterList" class="control" autocomplete="name" placeholder="Ketik atau pilih nama dari SSOT 2" required>
+              <span id="errAName" class="field-error">Nama lengkap wajib diisi.</span>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="aEmail">Email Coach Champs <span class="req">*</span></label>
+                <input id="aEmail" type="email" class="control" autocomplete="email" placeholder="nama@ruangguru.com" required>
+                <span id="errAEmail" class="field-error">Masukkan email yang valid.</span>
+              </div>
+              <div class="field">
+                <label for="aPhone">No. HP / WhatsApp <span class="req">*</span></label>
+                <input id="aPhone" type="tel" class="control" autocomplete="tel" placeholder="08xxxxxxxxxx" required>
+                <span id="errAPhone" class="field-error">Nomor HP wajib diisi untuk kontak cabang.</span>
+              </div>
+            </div>
+
+            <div class="section-label">Pilih Cabang &amp; Sesi</div>
+            <div class="field">
+              <label>Filter Cabang</label>
+              <div id="branchFilterRow" class="filter-row"></div>
+            </div>
+            <div class="field">
+              <label>Filter Minggu</label>
+              <div id="weekFilterRow" class="filter-row"></div>
+            </div>
+
+            <div class="field">
+              <label>Daftar Sesi Tersedia <span class="req">*</span></label>
+              <span class="hint-top">Centang sesi yang bisa kamu isi. Nama pendaftar sebelumnya tampil langsung di tiap kartu sesi.</span>
+              <div id="slotGrid" class="slot-grid"></div>
+              <div class="slot-summary-bar">
+                <span id="slotSelectedCount">0 sesi dipilih</span>
+                <button type="button" id="btnClearSlots" class="btn btn-ghost btn-sm">Reset pilihan</button>
+              </div>
+              <span id="errASlots" class="field-error">Pilih minimal 1 sesi Holiday Program.</span>
+            </div>
+
+            <div class="field">
+              <label for="aNote">Catatan Ketersediaan (opsional)</label>
+              <textarea id="aNote" class="control" placeholder="Contoh: Hanya bisa sampai jam 14.00 pada Week 2"></textarea>
+            </div>
+
+            <div id="alertAvail" class="alert-box alert-danger" role="alert"></div>
+
+            <div class="submit-bar">
+              <span class="hint" style="margin:0;">Status awal masuk sebagai Draft sampai training divalidasi Oke.</span>
+              <button type="submit" id="btnSubmitAvail" class="btn btn-navy">
+                <span class="spinner" aria-hidden="true"></span>
+                <span id="txtSubmitAvail">Simpan Ketersediaan</span>
+              </button>
+            </div>
+          </form>
         </div>
+      </div>
 
-        <form id="absenForm" class="inner" novalidate>
-          <!-- Bagian 1: Identitas Coach -->
-          <div class="section-label">1. Identitas Coach</div>
-
-          <div class="field">
-            <label for="coachName">Nama Lengkap Coach Champs <span class="req">*</span></label>
-            <span class="hint-top">Contoh: Saridevi Suci Saraswati</span>
-            <input id="coachName" name="coachName" type="text" class="control" autocomplete="name" placeholder="Masukkan nama lengkap" required>
-            <span id="errCoachName" class="field-error">Nama lengkap wajib diisi.</span>
-          </div>
-
-          <div class="field">
-            <label for="coachEmail">Email Coach Champs <span class="req">*</span></label>
-            <input id="coachEmail" name="coachEmail" type="email" class="control" autocomplete="email" placeholder="nama@ruangguru.com" required>
-            <span class="hint">Nama &amp; email akan disimpan di browser ini supaya tidak perlu mengetik ulang di sesi berikutnya.</span>
-            <span id="errCoachEmail" class="field-error">Masukkan alamat email yang valid.</span>
-          </div>
-
-          <!-- Bagian 2: Waktu & Detail Sesi -->
-          <div class="section-label">2. Jadwal &amp; Detail Kelas</div>
-
-          <div class="field">
-            <label for="sessionDate">Tanggal Sesi Kelas <span class="req">*</span></label>
-            <input id="sessionDate" name="sessionDate" type="date" class="control" required>
-            <span id="errSessionDate" class="field-error">Tanggal sesi kelas wajib dipilih.</span>
-          </div>
-
-          <div class="grid-2">
-            <div class="field">
-              <label for="startTime">Start Time <span class="req">*</span></label>
-              <input id="startTime" name="startTime" type="time" class="control" required>
-              <span id="errStartTime" class="field-error">Jam mulai wajib diisi.</span>
+      <!-- ==================== TAB 2: FORM BUKTI TRAINING ==================== -->
+      <div id="panel2" role="tabpanel" aria-labelledby="tabBtn2" class="tab-panel">
+        <div class="box c-green">
+          <div class="form-hero">
+            <div class="form-hero-top">
+              <h1>2. Upload Bukti Training Robot</h1>
+              <span class="pill pill-dark c-green">Wajib H-1 · Geotag</span>
             </div>
-            <div class="field">
-              <label for="endTime">End Time <span class="req">*</span></label>
-              <input id="endTime" name="endTime" type="time" class="control" required>
-              <span id="errEndTime" class="field-error">Jam selesai harus lebih akhir dari jam mulai.</span>
-            </div>
+            <p>Unggah foto robot hasil latihan ber-geotag per materi. Foto tersimpan ke Drive Training dan link-nya otomatis masuk ke <code>[Dec-26] - Coach Data</code> untuk validasi tim Academic.</p>
           </div>
 
-          <div class="field">
-            <label for="komponenKelas">Komponen Kelas <span class="req">*</span></label>
-            <select id="komponenKelas" name="komponenKelas" class="control" required>
-              <option value="">-- Pilih Komponen Kelas --</option>
-              <option value="Builder Day 1">Builder Day 1</option>
-              <option value="Builder Day 2">Builder Day 2</option>
-              <option value="Engineer Day 1">Engineer Day 1</option>
-              <option value="Engineer Day 2">Engineer Day 2</option>
-              <option value="Regular Class">Regular Class</option>
-              <option value="Trial Class">Trial Class</option>
-              <option value="__other__">Lainnya (tulis manual)</option>
-            </select>
-            <input id="komponenOther" type="text" class="control hidden-input" placeholder="Tulis nama komponen kelas">
-            <span id="errKomponen" class="field-error">Komponen kelas wajib dipilih.</span>
-          </div>
-
-          <div class="field">
-            <label for="namaCabang">Nama Cabang <span class="req">*</span></label>
-            <select id="namaCabang" name="namaCabang" class="control" required>
-              <option value="">-- Pilih Nama Cabang --</option>
-              <option value="Jakarta Barat - Taman Anggrek Mall">Jakarta Barat - Taman Anggrek Mall</option>
-              <option value="Jakarta Utara - Kelapa Gading Plus">Jakarta Utara - Kelapa Gading Plus</option>
-              <option value="Tangerang Selatan - Bintaro Plus">Tangerang Selatan - Bintaro Plus</option>
-              <option value="Bekasi - Summarecon Plus">Bekasi - Summarecon Plus</option>
-              <option value="Karawang - Resinda Park Mall">Karawang - Resinda Park Mall</option>
-              <option value="Bogor - Air Mancur Plus">Bogor - Air Mancur Plus</option>
-              <option value="Bandung - Buahbatu">Bandung - Buahbatu</option>
-              <option value="__other__">Lainnya (tulis nama cabang)</option>
-            </select>
-            <input id="cabangOther" type="text" class="control hidden-input" placeholder="Tulis nama cabang">
-            <span id="errCabang" class="field-error">Nama cabang wajib dipilih.</span>
-          </div>
-
-          <div class="field">
-            <label for="kodeKelas">Kode Kelas <span class="req">*</span></label>
-            <span class="hint-top">Isi dengan <strong>0</strong> jika <strong>TRIAL CLASS</strong></span>
-            <input id="kodeKelas" name="kodeKelas" type="text" class="control" placeholder="Contoh: CRC-BD1-001 atau 0" required>
-            <span id="errKodeKelas" class="field-error">Kode kelas wajib diisi (isi 0 jika Trial Class).</span>
-          </div>
-
-          <!-- Bagian 3: Bukti Foto Kelas -->
-          <div class="section-label">3. Bukti Foto Kelas</div>
-
-          <div class="field">
-            <label for="photoInput">Bukti Foto Kelas <span class="req">*</span></label>
-            <div class="geo-note">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z"/>
-                <circle cx="12" cy="11" r="2.2"/>
-              </svg>
-              <div>
-                <strong>Foto Wajib ber-GEO TAG ya.</strong> Pastikan foto menampilkan suasana kelas lengkap dengan cap lokasi, koordinat, dan tanggal/jam (misal dari aplikasi <em>GPS Map Camera</em>). Format gambar, maks 10 MB.
+          <form id="formTrain" class="inner" novalidate>
+            <div class="section-label">Identitas Coach</div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="tName">Nama Lengkap Coach <span class="req">*</span></label>
+                <input id="tName" type="text" list="coachMasterList" class="control" placeholder="Nama lengkap" required>
+                <span id="errTName" class="field-error">Nama lengkap wajib diisi.</span>
+              </div>
+              <div class="field">
+                <label for="tEmail">Email Coach <span class="req">*</span></label>
+                <input id="tEmail" type="email" class="control" placeholder="nama@ruangguru.com" required>
+                <span id="errTEmail" class="field-error">Masukkan email yang valid.</span>
               </div>
             </div>
 
-            <figure class="geo-example">
-              <img src="assets/contoh-foto-geotag.jpg" alt="Contoh bukti foto kelas ber-geotag menggunakan GPS Map Camera" loading="lazy">
-              <figcaption>
-                <span>Contoh bukti foto kelas yang benar (peta, alamat, koordinat &amp; jam terlihat jelas)</span>
-                <span class="badge-ok">Wajib GEO TAG</span>
-              </figcaption>
-            </figure>
+            <div class="section-label">Detail Materi Training</div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="tMateri">Materi yang Dilatihkan <span class="req">*</span></label>
+                <select id="tMateri" class="control" required>
+                  <option value="">-- Pilih Materi --</option>
+                  <option value="Builder Day 1">Builder Day 1 (Rowing Robot)</option>
+                  <option value="Builder Day 2">Builder Day 2 (Football Kicking Robot)</option>
+                  <option value="Engineer Day 1">Engineer Day 1 (Pull-up Robot)</option>
+                  <option value="Engineer Day 2">Engineer Day 2 (Basket &amp; Ring Skor)</option>
+                </select>
+                <span id="errTMateri" class="field-error">Pilih materi yang dilatihkan.</span>
+              </div>
+              <div class="field">
+                <label for="tCabang">Cabang Tempat Latihan <span class="req">*</span></label>
+                <select id="tCabang" class="control" required></select>
+                <span id="errTCabang" class="field-error">Pilih cabang tempat latihan.</span>
+              </div>
+            </div>
 
-            <div id="uploadZone" class="upload-zone">
-              <input id="photoInput" type="file" accept="image/*" aria-label="Unggah bukti foto kelas ber-geotag">
-              <div class="upload-ic" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                  <polyline points="17 8 12 3 7 8"/>
-                  <line x1="12" y1="3" x2="12" y2="15"/>
+            <div class="grid-2">
+              <div class="field">
+                <label for="tDate">Tanggal Latihan <span class="req">*</span></label>
+                <input id="tDate" type="date" class="control" required>
+                <span id="errTDate" class="field-error">Tanggal latihan wajib diisi.</span>
+              </div>
+              <div class="field">
+                <label for="tPartners">Latihan Bareng Coach Lain (opsional)</label>
+                <input id="tPartners" type="text" class="control" placeholder="Pisahkan koma jika latihan bareng">
+              </div>
+            </div>
+
+            <div class="section-label">Bukti Foto Robot Ber-Geotag</div>
+            <div class="field">
+              <label for="tPhotoInput">Foto Robot Hasil Rakitan <span class="req">*</span></label>
+              <div class="geo-note">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z"/>
+                  <circle cx="12" cy="11" r="2.2"/>
                 </svg>
-              </div>
-              <div class="upload-title">Pilih atau tarik foto ke sini</div>
-              <div class="upload-sub">JPG, PNG, WEBP · Maksimal 10 MB (1 file)</div>
-            </div>
-
-            <div id="photoPreview" class="photo-preview">
-              <img id="photoPreviewImg" alt="Pratinjau bukti foto kelas">
-              <div class="photo-meta">
-                <div class="photo-meta-txt">
-                  <strong id="photoFileName">-</strong>
-                  <span id="photoFileSize">-</span>
+                <div>
+                  <strong>Wajib ber-GEO TAG (GPS Map Camera).</strong> Pastikan robot sudah terakit utuh, lokasi cabang, dan jam terlihat jelas. Jangan lupa kabari juga di grup cabang Community Academic CRC.
                 </div>
-                <button type="button" id="btnRemovePhoto" class="btn btn-ghost btn-sm">Ganti foto</button>
+              </div>
+
+              <div id="tUploadZone" class="upload-zone">
+                <input id="tPhotoInput" type="file" accept="image/*" aria-label="Unggah bukti foto training ber-geotag">
+                <div class="upload-ic" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <polyline points="17 8 12 3 7 8"/>
+                    <line x1="12" y1="3" x2="12" y2="15"/>
+                  </svg>
+                </div>
+                <div class="upload-title">Pilih atau tarik foto robot ke sini</div>
+                <div class="upload-sub">JPG, PNG, WEBP · Maksimal 10 MB</div>
+              </div>
+
+              <div id="tPhotoPreview" class="photo-preview">
+                <img id="tPhotoPreviewImg" alt="Pratinjau foto bukti training">
+                <div class="photo-meta">
+                  <div class="photo-meta-txt">
+                    <strong id="tPhotoFileName">-</strong>
+                    <span id="tPhotoFileSize">-</span>
+                  </div>
+                  <button type="button" id="btnTRemovePhoto" class="btn btn-ghost btn-sm">Ganti foto</button>
+                </div>
+              </div>
+              <span id="errTPhoto" class="field-error">Foto bukti training ber-geotag wajib diunggah.</span>
+            </div>
+
+            <div class="field">
+              <label for="tKitNote">Catatan Kendala Kit / Robot (opsional)</label>
+              <textarea id="tKitNote" class="control" placeholder="Contoh: 1 kabel micro-USB di cabang cadangannya longgar"></textarea>
+            </div>
+
+            <div id="alertTrain" class="alert-box alert-danger" role="alert"></div>
+
+            <div class="submit-bar">
+              <span class="hint" style="margin:0;">Target wajib lengkap 4/4 materi agar siap di-assign semua sesi.</span>
+              <button type="submit" id="btnSubmitTrain" class="btn btn-green">
+                <span class="spinner" aria-hidden="true"></span>
+                <span id="txtSubmitTrain">Kirim Bukti Training</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- ==================== TAB 3: FORM ABSEN KELAS ==================== -->
+      <div id="panel3" role="tabpanel" aria-labelledby="tabBtn3" class="tab-panel">
+        <div class="box c-orange">
+          <div class="form-hero">
+            <div class="form-hero-top">
+              <h1>3. Absen Kelas Holiday Program</h1>
+              <span class="pill pill-dark c-orange">Validasi Otomatis</span>
+            </div>
+            <p><strong>PASTIKAN YANG TERISI SUDAH BENAR.</strong> Absen hanya bisa dikirim jika bukti training materi terkait sudah divalidasi <strong>Oke</strong> di <code>[Dec-26] - Coach Data</code>.</p>
+          </div>
+
+          <form id="absenForm" class="inner" novalidate>
+            <div class="section-label">1. Identitas Coach</div>
+            <div class="field">
+              <label for="coachName">Nama Lengkap Coach Champs <span class="req">*</span></label>
+              <span class="hint-top">Contoh: Saridevi Suci Saraswati</span>
+              <input id="coachName" name="coachName" type="text" list="coachMasterList" class="control" autocomplete="name" placeholder="Masukkan nama lengkap" required>
+              <span id="errCoachName" class="field-error">Nama lengkap wajib diisi.</span>
+            </div>
+            <div class="field">
+              <label for="coachEmail">Email Coach Champs <span class="req">*</span></label>
+              <input id="coachEmail" name="coachEmail" type="email" class="control" autocomplete="email" placeholder="nama@ruangguru.com" required>
+              <span id="errCoachEmail" class="field-error">Masukkan alamat email yang valid.</span>
+            </div>
+
+            <div class="section-label">2. Jadwal &amp; Detail Kelas</div>
+            <div class="field">
+              <label for="sessionDate">Tanggal Sesi Kelas <span class="req">*</span></label>
+              <input id="sessionDate" name="sessionDate" type="date" class="control" required>
+              <span id="errSessionDate" class="field-error">Tanggal sesi kelas wajib dipilih.</span>
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="startTime">Start Time <span class="req">*</span></label>
+                <input id="startTime" name="startTime" type="time" class="control" required>
+                <span id="errStartTime" class="field-error">Jam mulai wajib diisi.</span>
+              </div>
+              <div class="field">
+                <label for="endTime">End Time <span class="req">*</span></label>
+                <input id="endTime" name="endTime" type="time" class="control" required>
+                <span id="errEndTime" class="field-error">Jam selesai harus lebih akhir dari jam mulai.</span>
               </div>
             </div>
-            <span id="errPhoto" class="field-error">Bukti foto kelas ber-geotag wajib diunggah (maks 10 MB).</span>
-          </div>
 
-          <!-- Conditional Soft Gate (muncul otomatis jika GAS mendeteksi beda jadwal dengan Coach Data) -->
-          <div id="softGateBox" class="soft-gate-box">
             <div class="field">
-              <label for="alasanBeda">Alasan Beda Jadwal <span class="req">*</span></label>
-              <span class="hint-top" id="softGateMsg">Cabang atau sesi ini berbeda dari jadwal draft/Coach Final kamu. Tulis alasannya supaya tim Academic langsung tahu.</span>
-              <textarea id="alasanBeda" class="control" placeholder="Contoh: Menggantikan Coach X yang berhalangan hadir atas arahan tim Academic"></textarea>
-              <span id="errAlasanBeda" class="field-error">Alasan beda jadwal wajib diisi sebelum mengirim.</span>
+              <label for="komponenKelas">Komponen Kelas <span class="req">*</span></label>
+              <select id="komponenKelas" name="komponenKelas" class="control" required>
+                <option value="">-- Pilih Komponen Kelas Holiday Program --</option>
+                <option value="Builder Day 1">Builder Day 1</option>
+                <option value="Builder Day 2">Builder Day 2</option>
+                <option value="Engineer Day 1">Engineer Day 1</option>
+                <option value="Engineer Day 2">Engineer Day 2</option>
+              </select>
+              <div id="liveGateInline" class="gate-status-inline"></div>
+              <span id="errKomponen" class="field-error">Komponen kelas wajib dipilih.</span>
             </div>
-          </div>
 
-          <!-- Server / Gate error feedback -->
-          <div id="formAlert" class="alert-box alert-danger" role="alert"></div>
+            <div class="field">
+              <label for="namaCabang">Nama Cabang <span class="req">*</span></label>
+              <select id="namaCabang" name="namaCabang" class="control" required></select>
+              <span id="errCabang" class="field-error">Nama cabang wajib dipilih.</span>
+            </div>
 
-          <div class="submit-bar">
-            <button type="button" id="btnResetForm" class="btn btn-ghost">Bersihkan sesi</button>
-            <button type="submit" id="btnSubmit" class="btn btn-orange">
-              <span class="spinner" aria-hidden="true"></span>
-              <span id="btnSubmitText">Kirim Absen Kelas</span>
-            </button>
-          </div>
-        </form>
+            <div class="field">
+              <label for="kodeKelas">Kode Kelas <span class="req">*</span></label>
+              <span class="hint-top">Isi dengan <strong>0</strong> jika <strong>TRIAL CLASS</strong></span>
+              <input id="kodeKelas" name="kodeKelas" type="text" class="control" placeholder="Contoh: HP-BD1-001 atau 0" required>
+              <span id="errKodeKelas" class="field-error">Kode kelas wajib diisi (isi 0 jika Trial Class).</span>
+            </div>
+
+            <div class="section-label">3. Bukti Foto Kelas</div>
+            <div class="field">
+              <label for="photoInput">Bukti Foto Kelas <span class="req">*</span></label>
+              <div class="geo-note">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z"/>
+                  <circle cx="12" cy="11" r="2.2"/>
+                </svg>
+                <div>
+                  <strong>Foto Wajib ber-GEO TAG ya.</strong> Pastikan suasana kelas, cap lokasi, koordinat, dan tanggal/jam terlihat jelas (misal dari aplikasi <em>GPS Map Camera</em>). Maks 10 MB.
+                </div>
+              </div>
+
+              <figure class="geo-example">
+                <img src="assets/contoh-foto-geotag.jpg" alt="Contoh bukti foto kelas ber-geotag menggunakan GPS Map Camera" loading="lazy">
+                <figcaption>
+                  <span>Contoh bukti foto kelas yang benar (peta, alamat, koordinat &amp; jam terlihat jelas)</span>
+                  <span class="pill pill-ok">Wajib GEO TAG</span>
+                </figcaption>
+              </figure>
+
+              <div id="uploadZone" class="upload-zone">
+                <input id="photoInput" type="file" accept="image/*" aria-label="Unggah bukti foto kelas ber-geotag">
+                <div class="upload-ic" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <polyline points="17 8 12 3 7 8"/>
+                    <line x1="12" y1="3" x2="12" y2="15"/>
+                  </svg>
+                </div>
+                <div class="upload-title">Pilih atau tarik foto kelas ke sini</div>
+                <div class="upload-sub">JPG, PNG, WEBP · Maksimal 10 MB (1 file)</div>
+              </div>
+
+              <div id="photoPreview" class="photo-preview">
+                <img id="photoPreviewImg" alt="Pratinjau bukti foto kelas">
+                <div class="photo-meta">
+                  <div class="photo-meta-txt">
+                    <strong id="photoFileName">-</strong>
+                    <span id="photoFileSize">-</span>
+                  </div>
+                  <button type="button" id="btnRemovePhoto" class="btn btn-ghost btn-sm">Ganti foto</button>
+                </div>
+              </div>
+              <span id="errPhoto" class="field-error">Bukti foto kelas ber-geotag wajib diunggah (maks 10 MB).</span>
+            </div>
+
+            <!-- Soft Gate: muncul otomatis jika cabang/sesi beda dengan Coach Final / Draft -->
+            <div id="softGateBox" class="soft-gate-box">
+              <div class="field">
+                <label for="alasanBeda">Alasan Beda Jadwal <span class="req">*</span></label>
+                <span class="hint-top" id="softGateMsg">Cabang atau sesi ini berbeda dari jadwal Draft/Coach Final kamu. Tulis alasannya supaya tim Academic langsung tahu.</span>
+                <textarea id="alasanBeda" class="control" placeholder="Contoh: Menggantikan Coach X yang berhalangan hadir atas arahan tim Academic"></textarea>
+                <span id="errAlasanBeda" class="field-error">Alasan beda jadwal wajib diisi sebelum mengirim.</span>
+              </div>
+            </div>
+
+            <!-- Hard Gate / Server Error -->
+            <div id="formAlert" class="alert-box alert-danger" role="alert">
+              <div id="formAlertMsg"></div>
+              <div id="formAlertActions" class="alert-actions" style="display:none;">
+                <button type="button" id="btnGoTrainingFromGate" class="btn btn-green btn-sm">Upload Bukti Training Sekarang</button>
+              </div>
+            </div>
+
+            <div class="submit-bar">
+              <button type="button" id="btnResetForm" class="btn btn-ghost">Bersihkan sesi</button>
+              <button type="submit" id="btnSubmit" class="btn btn-orange">
+                <span class="spinner" aria-hidden="true"></span>
+                <span id="btnSubmitText">Kirim Absen Kelas</span>
+              </button>
+            </div>
+          </form>
+        </div>
       </div>
     </section>
 
     <!-- VIEW 3: Bukti Berhasil Terkirim -->
-    <section id="viewSuccess" class="view" aria-label="Absen berhasil dikirim">
+    <section id="viewSuccess" class="view" aria-label="Data berhasil dikirim">
       <div class="box c-green">
         <div class="inner">
           <div class="receipt-head">
@@ -891,21 +1241,22 @@
               </svg>
             </span>
             <div>
-              <h2 style="font-size:1.35rem;color:var(--btn-green);">Absen berhasil tercatat!</h2>
-              <p style="font-size:0.9rem;color:var(--ink-2);">Data sudah masuk ke <strong>[Dec-26] - Class Data</strong> dan foto tersimpan di Drive.</p>
+              <h2 id="receiptTitle" style="font-size:1.3rem;color:var(--btn-green);">Berhasil tercatat!</h2>
+              <p id="receiptSub" style="font-size:0.88rem;color:var(--ink-2);">Data sudah masuk ke Spreadsheet SSOT.</p>
             </div>
           </div>
 
           <dl id="receiptList" class="receipt-list"></dl>
 
-          <button type="button" id="btnNewEntry" class="btn btn-navy btn-block">
-            Isi Absen Sesi Lainnya
-          </button>
+          <div class="receipt-actions">
+            <button type="button" id="btnReceiptNext" class="btn btn-green">Lanjut langkah berikutnya</button>
+            <button type="button" id="btnReceiptBack" class="btn btn-ghost">Kembali ke form</button>
+          </div>
         </div>
       </div>
     </section>
 
-    <p class="foot-note">Code &amp; Robo Champs By Ruangguru · Sistem Absensi Coach</p>
+    <p class="foot-note">Code &amp; Robo Champs By Ruangguru · Portal Operasional Holiday Program</p>
   </main>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -916,16 +1267,66 @@
      * Setelah deploy code.gs sebagai Web App di akun ahmadyazid.ruangguru@gmail.com,
      * tempel URL Web App (berakhiran /exec) di bawah ini.
      */
-    const DEFAULT_GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwd0ttwGzvtvzX42ZHaCsIpN8QUVP9_h3AI6P5RqvW_XQ6xMBTZejVdb5GojewkyE-j/exec";
+    const DEFAULT_GAS_WEB_APP_URL = "";
 
     const urlParams = new URLSearchParams(window.location.search);
     const GAS_WEB_APP_URL = (urlParams.get("gas") || DEFAULT_GAS_WEB_APP_URL).trim();
 
-    const STORAGE_KEY = "crc_coach_identity_v1";
-    const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+    const STORAGE_KEY = "crc_coach_identity_v2";
+    const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
-    let selectedPhoto = null; // { name, mimeType, base64, sizeBytes }
-    let softGateRequired = false;
+    // Fallback jadwal Holiday Program Des 2026 (otomatis diganti live sync dari GAS begitu URL dipasang)
+    const FALLBACK_SLOTS = (function () {
+      const branches = [
+        { name: "Bintaro", days: ["Senin", "Rabu"], b: "09.00-11.30", e: "12.00-14.30" },
+        { name: "Taman Anggrek", days: ["Senin", "Rabu"], b: "10.00-12.30", e: "13.30-16.00" },
+        { name: "Summarecon Bekasi", days: ["Senin", "Selasa"], b: "09.30-12.00", e: "13.00-15.30" },
+        { name: "Resinda Karawang", days: ["Senin", "Rabu"], b: "10.00-12.30", e: "13.00-15.30" },
+        { name: "Kelapa Gading", days: ["Senin", "Selasa"], w1Days: ["Kamis", "Jumat"], b: "09.00-11.30", e: "14.00-16.30" }
+      ];
+      const weeks = ["Week 1 (14-20 Des)", "Week 2 (21-27 Des)", "Week 3 (28-31 Des)"];
+      const list = [];
+      branches.forEach((br) => {
+        weeks.forEach((wk, wi) => {
+          const d = (wi === 0 && br.w1Days) ? br.w1Days : br.days;
+          [
+            ["Builder Day 1", d[0], br.b],
+            ["Builder Day 2", d[1], br.b],
+            ["Engineer Day 1", d[0], br.e],
+            ["Engineer Day 2", d[1], br.e]
+          ].forEach(([m, day, tm]) => {
+            list.push({
+              slotId: `${br.name}_${wk}_${m}`.replace(/[^a-zA-Z0-9]+/g, "_").toUpperCase(),
+              branch: br.name,
+              week: wk,
+              dayDate: day,
+              time: tm,
+              materi: m,
+              draft: "",
+              valid: "",
+              finalCoach: ""
+            });
+          });
+        });
+      });
+      return list;
+    })();
+
+    const state = {
+      activeTab: "1",
+      branches: [],
+      slots: FALLBACK_SLOTS,
+      coaches: [],
+      coachStatus: null,
+      filterBranch: "ALL",
+      filterWeek: "ALL",
+      selectedSlotIds: new Set(),
+      trainPhoto: null,
+      classPhoto: null,
+      softGateRequired: false,
+      blockedMateri: "",
+      lastFormSubmitted: "1"
+    };
 
     const $ = (id) => document.getElementById(id);
 
@@ -946,132 +1347,260 @@
 
     function getTodayISO() {
       const now = new Date();
-      const y = now.getFullYear();
-      const m = String(now.getMonth() + 1).padStart(2, "0");
-      const d = String(now.getDate()).padStart(2, "0");
-      return `${y}-${m}-${d}`;
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     }
 
     function loadIdentity() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("crc_coach_identity_v1");
         if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.name && parsed.email) return parsed;
+        const p = JSON.parse(raw);
+        if (p && p.name && p.email) return p;
       } catch (_) {}
       return null;
     }
 
-    function saveIdentity(name, email, branch) {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          name: name.trim(),
-          email: email.trim(),
-          branch: (branch || "").trim(),
-          updatedAt: new Date().toISOString()
-        }));
-      } catch (_) {}
+    function saveIdentity(name, email, phone, branch) {
+      const prev = loadIdentity() || {};
+      const next = {
+        name: (name || prev.name || "").trim(),
+        email: (email || prev.email || "").trim(),
+        phone: (phone || prev.phone || "").trim(),
+        branch: (branch || prev.branch || "").trim(),
+        updatedAt: new Date().toISOString()
+      };
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch (_) {}
+      applyIdentityAcrossForms(next);
     }
 
     function clearIdentity() {
-      try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem("crc_coach_identity_v1");
+      } catch (_) {}
     }
 
     function showView(viewId) {
-      ["viewConfirm", "viewForm", "viewSuccess"].forEach((id) => {
+      ["viewConfirm", "viewPortal", "viewSuccess"].forEach((id) => {
         $(id).classList.toggle("active", id === viewId);
       });
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
-    function applyIdentityToForm(identity) {
-      if (identity) {
-        $("coachName").value = identity.name;
-        $("coachEmail").value = identity.email;
-        $("stripAvatar").textContent = getInitials(identity.name);
-        $("stripName").textContent = identity.name;
-        $("stripEmail").textContent = identity.email;
-        $("activeCoachStrip").style.display = "flex";
+    function switchTab(tabNum) {
+      state.activeTab = String(tabNum);
+      ["1", "2", "3"].forEach((n) => {
+        const btn = $("tabBtn" + n);
+        const panel = $("panel" + n);
+        const isSel = n === state.activeTab;
+        btn.setAttribute("aria-selected", isSel ? "true" : "false");
+        panel.classList.toggle("active", isSel);
+      });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
 
-        if (identity.branch) {
-          const select = $("namaCabang");
-          const hasOption = Array.from(select.options).some((o) => o.value === identity.branch);
-          if (hasOption) {
-            select.value = identity.branch;
-            $("cabangOther").classList.remove("show");
-          }
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    function applyIdentityAcrossForms(idObj) {
+      if (idObj && idObj.name) {
+        ["aName", "tName", "coachName"].forEach((id) => { if ($(id)) $(id).value = idObj.name; });
+        ["aEmail", "tEmail", "coachEmail"].forEach((id) => { if ($(id)) $(id).value = idObj.email || ""; });
+        if ($("aPhone") && idObj.phone) $("aPhone").value = idObj.phone;
+        $("stripAvatar").textContent = getInitials(idObj.name);
+        $("stripName").textContent = idObj.name;
+        $("stripEmail").textContent = [idObj.email, idObj.phone].filter(Boolean).join(" · ");
+        $("activeCoachStrip").style.display = "block";
+        if (idObj.branch) {
+          ["tCabang", "namaCabang"].forEach((selId) => {
+            const sel = $(selId);
+            if (sel && Array.from(sel.options).some((o) => o.value === idObj.branch)) {
+              sel.value = idObj.branch;
+            }
+          });
         }
       } else {
-        $("coachName").value = "";
-        $("coachEmail").value = "";
+        ["aName", "tName", "coachName", "aEmail", "tEmail", "coachEmail", "aPhone"].forEach((id) => {
+          if ($(id)) $(id).value = "";
+        });
         $("activeCoachStrip").style.display = "none";
       }
     }
 
-    function initApp() {
-      if (!GAS_WEB_APP_URL) {
-        $("configBanner").style.display = "flex";
+    function renderTrainingBadges(statusObj) {
+      const v = (statusObj && statusObj.validasi) || {};
+      const map = [
+        ["badgeBD1", "B-D1", v["Builder Day 1"] || "belum"],
+        ["badgeBD2", "B-D2", v["Builder Day 2"] || "belum"],
+        ["badgeED1", "E-D1", v["Engineer Day 1"] || "belum"],
+        ["badgeED2", "E-D2", v["Engineer Day 2"] || "belum"]
+      ];
+      map.forEach(([id, label, st]) => {
+        const el = $(id);
+        el.className = "pill " + (st === "oke" ? "pill-ok" : (st === "menunggu" ? "pill-wait" : "pill-miss"));
+        el.textContent = `${label}: ${st === "oke" ? "Oke" : (st === "menunggu" ? "Menunggu" : "Belum")}`;
+      });
+      updateInlineAbsenGate();
+    }
+
+    function updateInlineAbsenGate() {
+      const box = $("liveGateInline");
+      const materi = $("komponenKelas").value;
+      if (!materi || !state.coachStatus || !GAS_WEB_APP_URL) {
+        box.className = "gate-status-inline";
+        box.innerHTML = "";
+        return;
       }
-
-      $("sessionDate").value = getTodayISO();
-
-      const saved = loadIdentity();
-      if (saved) {
-        $("confirmAvatar").textContent = getInitials(saved.name);
-        $("confirmName").textContent = saved.name;
-        $("confirmEmail").textContent = saved.email;
-        if (saved.branch) {
-          $("confirmBranchChip").textContent = "Cabang terakhir: " + saved.branch;
-          $("confirmBranchChip").style.display = "inline-block";
-        } else {
-          $("confirmBranchChip").style.display = "none";
-        }
-        showView("viewConfirm");
+      const st = (state.coachStatus.validasi && state.coachStatus.validasi[materi]) || "belum";
+      if (st === "oke") {
+        box.className = "gate-status-inline show ok";
+        box.innerHTML = `<span>Training ${materi} sudah divalidasi <strong>Oke</strong>. Kamu bisa submit absen kelas ini.</span>`;
       } else {
-        applyIdentityToForm(null);
-        showView("viewForm");
+        box.className = "gate-status-inline show blocked";
+        const label = st === "menunggu" ? "masih Menunggu Validasi tim Academic" : "belum diunggah";
+        box.innerHTML = `<span>Training ${materi} ${label}. Absen tidak bisa dikirim sebelum statusnya Oke.</span>`;
       }
     }
 
-    // Confirmation gate actions
-    $("btnConfirmContinue").addEventListener("click", () => {
-      const saved = loadIdentity();
-      applyIdentityToForm(saved);
-      showView("viewForm");
-      showToast("Akun terkonfirmasi. Silakan lengkapi detail sesi.");
-    });
-
-    function switchAccount() {
-      clearIdentity();
-      applyIdentityToForm(null);
-      showView("viewForm");
-      $("coachName").focus();
-      showToast("Cache akun dibersihkan. Silakan isi nama & email baru.");
+    function populateBranchSelects(branches) {
+      ["tCabang", "namaCabang"].forEach((selId) => {
+        const sel = $(selId);
+        const prev = sel.value;
+        sel.innerHTML = '<option value="">-- Pilih Nama Cabang --</option>';
+        branches.forEach((b) => {
+          const opt = document.createElement("option");
+          opt.value = b;
+          opt.textContent = b;
+          sel.appendChild(opt);
+        });
+        if (prev && branches.includes(prev)) sel.value = prev;
+      });
     }
-    $("btnConfirmSwitch").addEventListener("click", switchAccount);
-    $("btnStripSwitch").addEventListener("click", switchAccount);
 
-    // Dropdown "Lainnya" toggles + Trial Class helper
-    $("komponenKelas").addEventListener("change", (e) => {
-      const val = e.target.value;
-      const other = $("komponenOther");
-      other.classList.toggle("show", val === "__other__");
-      if (val === "__other__") other.focus();
-      if (val === "Trial Class" && !$("kodeKelas").value.trim()) {
-        $("kodeKelas").value = "0";
-        showToast("Kode Kelas diisi otomatis 0 untuk Trial Class.");
+    function renderSlotFiltersAndGrid() {
+      const branches = state.branches.length ? state.branches : Array.from(new Set(state.slots.map((s) => s.branch)));
+      const weeks = Array.from(new Set(state.slots.map((s) => s.week)));
+
+      const bRow = $("branchFilterRow");
+      bRow.innerHTML = "";
+      [["ALL", "Semua Cabang"], ...branches.map((b) => [b, b])].forEach(([val, lbl]) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "filter-chip" + (state.filterBranch === val ? " active" : "");
+        btn.textContent = lbl;
+        btn.addEventListener("click", () => {
+          state.filterBranch = val;
+          renderSlotFiltersAndGrid();
+        });
+        bRow.appendChild(btn);
+      });
+
+      const wRow = $("weekFilterRow");
+      wRow.innerHTML = "";
+      [["ALL", "Semua Minggu"], ...weeks.map((w) => [w, w])].forEach(([val, lbl]) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "filter-chip" + (state.filterWeek === val ? " active" : "");
+        btn.textContent = lbl;
+        btn.addEventListener("click", () => {
+          state.filterWeek = val;
+          renderSlotFiltersAndGrid();
+        });
+        wRow.appendChild(btn);
+      });
+
+      const filtered = state.slots.filter((s) => {
+        const okB = state.filterBranch === "ALL" || s.branch === state.filterBranch;
+        const okW = state.filterWeek === "ALL" || s.week === state.filterWeek;
+        return okB && okW;
+      });
+
+      const grid = $("slotGrid");
+      grid.innerHTML = "";
+      if (!filtered.length) {
+        grid.innerHTML = '<div style="grid-column:1/-1;padding:16px;text-align:center;color:var(--ink-3);font-size:0.86rem;">Belum ada sesi pada filter ini.</div>';
+      } else {
+        filtered.forEach((s) => {
+          const checked = state.selectedSlotIds.has(s.slotId);
+          const card = document.createElement("label");
+          card.className = "slot-card" + (checked ? " is-checked" : "");
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = checked;
+          cb.addEventListener("change", () => {
+            if (cb.checked) state.selectedSlotIds.add(s.slotId);
+            else state.selectedSlotIds.delete(s.slotId);
+            card.classList.toggle("is-checked", cb.checked);
+            $("slotSelectedCount").textContent = `${state.selectedSlotIds.size} sesi dipilih`;
+            clearFieldError("slotGrid", "errASlots");
+          });
+
+          const body = document.createElement("div");
+          body.className = "slot-body";
+          const whoText = s.finalCoach
+            ? `<strong>Final:</strong> ${s.finalCoach}`
+            : (s.draft ? `<strong>Draft:</strong> ${s.draft}` : "Belum ada pendaftar");
+          body.innerHTML = `
+            <div class="slot-top">
+              <span class="slot-title">${s.materi}</span>
+              <span class="pill pill-soft c-navy" style="padding:2px 8px;font-size:0.7rem;">${s.branch}</span>
+            </div>
+            <div class="slot-meta">${s.week} · ${s.dayDate} · ${s.time}</div>
+            <div class="slot-who">${whoText}</div>
+          `;
+          card.append(cb, body);
+          grid.appendChild(card);
+        });
       }
-      clearFieldError("komponenKelas", "errKomponen");
+      $("slotSelectedCount").textContent = `${state.selectedSlotIds.size} sesi dipilih`;
+    }
+
+    async function loadBootstrapFromGAS() {
+      if (!GAS_WEB_APP_URL) return;
+      const id = loadIdentity();
+      const qs = new URLSearchParams({ action: "bootstrap" });
+      if (id && id.email) qs.set("email", id.email);
+      if (id && id.name) qs.set("name", id.name);
+      try {
+        const res = await fetch(`${GAS_WEB_APP_URL}?${qs.toString()}`);
+        const data = await res.json();
+        if (!data || !data.ok) return;
+        if (Array.isArray(data.slots) && data.slots.length) state.slots = data.slots;
+        if (Array.isArray(data.branches) && data.branches.length) state.branches = data.branches;
+        if (Array.isArray(data.coaches)) {
+          state.coaches = data.coaches;
+          const dl = $("coachMasterList");
+          dl.innerHTML = "";
+          data.coaches.forEach((c) => {
+            const opt = document.createElement("option");
+            opt.value = c.name;
+            dl.appendChild(opt);
+          });
+        }
+        if (data.coachStatus) {
+          state.coachStatus = data.coachStatus;
+          renderTrainingBadges(data.coachStatus);
+        }
+        populateBranchSelects(state.branches.length ? state.branches : Array.from(new Set(state.slots.map((s) => s.branch))));
+        renderSlotFiltersAndGrid();
+      } catch (_) {}
+    }
+
+    // Auto-fill email & phone when coach selects their name from SSOT 2 datalist
+    ["aName", "tName", "coachName"].forEach((inputId) => {
+      $(inputId).addEventListener("change", (e) => {
+        const val = e.target.value.trim().toLowerCase();
+        const found = state.coaches.find((c) => c.name.toLowerCase() === val);
+        if (found) {
+          if (found.email) ["aEmail", "tEmail", "coachEmail"].forEach((id) => { $(id).value = found.email; });
+          if (found.phone && $("aPhone")) $("aPhone").value = found.phone;
+          showToast("Email & No. HP diisi otomatis dari Master Coach.");
+        }
+      });
     });
 
-    $("namaCabang").addEventListener("change", (e) => {
-      const other = $("cabangOther");
-      other.classList.toggle("show", e.target.value === "__other__");
-      if (e.target.value === "__other__") other.focus();
-      clearFieldError("namaCabang", "errCabang");
-    });
-
-    // Photo handling (validates max 10 MB, compresses gently if > 2.5 MB while preserving GPS watermark)
+    /* ================= PHOTO UPLOAD HELPER (SHARED FOR FORM 2 & FORM 3) ================= */
     function formatBytes(bytes) {
       if (bytes < 1024) return bytes + " B";
       if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
@@ -1080,22 +1609,17 @@
 
     function readFileAsDataURL(file) {
       return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = () => reject(new Error("Gagal membaca file gambar."));
-        reader.readAsDataURL(file);
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = () => reject(new Error("Gagal membaca file gambar."));
+        r.readAsDataURL(file);
       });
     }
 
     function compressImageIfNeeded(dataUrl, file) {
       return new Promise((resolve) => {
-        // Keep original file if already <= 2.5 MB
         if (file.size <= 2.5 * 1024 * 1024) {
-          resolve({
-            dataUrl,
-            mimeType: file.type || "image/jpeg",
-            sizeBytes: file.size
-          });
+          resolve({ dataUrl, mimeType: file.type || "image/jpeg", sizeBytes: file.size });
           return;
         }
         const img = new Image();
@@ -1103,110 +1627,86 @@
           const maxSide = 1920;
           let { width, height } = img;
           if (width > maxSide || height > maxSide) {
-            if (width >= height) {
-              height = Math.round((height * maxSide) / width);
-              width = maxSide;
-            } else {
-              width = Math.round((width * maxSide) / height);
-              height = maxSide;
-            }
+            if (width >= height) { height = Math.round((height * maxSide) / width); width = maxSide; }
+            else { width = Math.round((width * maxSide) / height); height = maxSide; }
           }
           const canvas = document.createElement("canvas");
           canvas.width = width;
           canvas.height = height;
-          const ctx = canvas.getContext("2d");
-          ctx.drawImage(img, 0, 0, width, height);
+          canvas.getContext("2d").drawImage(img, 0, 0, width, height);
           const outUrl = canvas.toDataURL("image/jpeg", 0.86);
           const approxBytes = Math.round((outUrl.length - outUrl.indexOf(",") - 1) * 0.75);
-          resolve({
-            dataUrl: outUrl,
-            mimeType: "image/jpeg",
-            sizeBytes: approxBytes
-          });
+          resolve({ dataUrl: outUrl, mimeType: "image/jpeg", sizeBytes: approxBytes });
         };
-        img.onerror = () => resolve({
-          dataUrl,
-          mimeType: file.type || "image/jpeg",
-          sizeBytes: file.size
-        });
+        img.onerror = () => resolve({ dataUrl, mimeType: file.type || "image/jpeg", sizeBytes: file.size });
         img.src = dataUrl;
       });
     }
 
-    async function handlePhotoFile(file) {
-      if (!file) return;
-      if (!file.type || !file.type.startsWith("image/")) {
-        setFieldError("uploadZone", "errPhoto", "File harus berupa gambar (JPG, PNG, atau WEBP).");
-        return;
-      }
-      if (file.size > MAX_FILE_BYTES) {
-        setFieldError("uploadZone", "errPhoto", "Ukuran foto melebihi batas maksimal 10 MB.");
-        return;
+    function bindPhotoUploader(cfg) {
+      const zone = $(cfg.zoneId);
+      const input = $(cfg.inputId);
+      const preview = $(cfg.previewId);
+
+      async function handle(file) {
+        if (!file) return;
+        if (!file.type || !file.type.startsWith("image/")) {
+          setFieldError(cfg.zoneId, cfg.errId, "File harus berupa gambar (JPG, PNG, WEBP).");
+          return;
+        }
+        if (file.size > MAX_FILE_BYTES) {
+          setFieldError(cfg.zoneId, cfg.errId, "Ukuran foto melebihi batas maksimal 10 MB.");
+          return;
+        }
+        try {
+          const rawUrl = await readFileAsDataURL(file);
+          const proc = await compressImageIfNeeded(rawUrl, file);
+          cfg.onSet({ name: file.name, mimeType: proc.mimeType, base64: proc.dataUrl.split(",")[1], sizeBytes: proc.sizeBytes });
+          $(cfg.imgId).src = proc.dataUrl;
+          $(cfg.nameId).textContent = file.name;
+          $(cfg.sizeId).textContent = formatBytes(proc.sizeBytes) + (proc.sizeBytes < file.size ? " (dioptimalkan)" : "");
+          preview.classList.add("show");
+          zone.style.display = "none";
+          clearFieldError(cfg.zoneId, cfg.errId);
+        } catch (err) {
+          setFieldError(cfg.zoneId, cfg.errId, err.message || "Gagal memproses foto.");
+        }
       }
 
-      try {
-        const rawUrl = await readFileAsDataURL(file);
-        const processed = await compressImageIfNeeded(rawUrl, file);
-        const base64 = processed.dataUrl.split(",")[1];
-        selectedPhoto = {
-          name: file.name,
-          mimeType: processed.mimeType,
-          base64,
-          sizeBytes: processed.sizeBytes
-        };
-
-        $("photoPreviewImg").src = processed.dataUrl;
-        $("photoFileName").textContent = file.name;
-        $("photoFileSize").textContent = formatBytes(processed.sizeBytes) + (processed.sizeBytes < file.size ? " (dioptimalkan untuk upload cepat)" : "");
-        $("photoPreview").classList.add("show");
-        $("uploadZone").style.display = "none";
-        clearFieldError("uploadZone", "errPhoto");
-      } catch (err) {
-        setFieldError("uploadZone", "errPhoto", err.message || "Gagal memproses foto.");
-      }
+      input.addEventListener("change", (e) => { if (e.target.files && e.target.files[0]) handle(e.target.files[0]); });
+      ["dragenter", "dragover"].forEach((ev) => zone.addEventListener(ev, (e) => { e.preventDefault(); zone.classList.add("is-dragover"); }));
+      ["dragleave", "drop"].forEach((ev) => zone.addEventListener(ev, (e) => { e.preventDefault(); zone.classList.remove("is-dragover"); }));
+      zone.addEventListener("drop", (e) => { const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) handle(f); });
+      $(cfg.removeBtnId).addEventListener("click", () => {
+        cfg.onSet(null);
+        input.value = "";
+        $(cfg.imgId).src = "";
+        preview.classList.remove("show");
+        zone.style.display = "block";
+      });
     }
 
-    $("photoInput").addEventListener("change", (e) => {
-      if (e.target.files && e.target.files[0]) handlePhotoFile(e.target.files[0]);
+    bindPhotoUploader({
+      zoneId: "tUploadZone", inputId: "tPhotoInput", previewId: "tPhotoPreview",
+      imgId: "tPhotoPreviewImg", nameId: "tPhotoFileName", sizeId: "tPhotoFileSize",
+      removeBtnId: "btnTRemovePhoto", errId: "errTPhoto",
+      onSet: (v) => { state.trainPhoto = v; }
     });
 
-    const uploadZone = $("uploadZone");
-    ["dragenter", "dragover"].forEach((evt) => {
-      uploadZone.addEventListener(evt, (e) => {
-        e.preventDefault();
-        uploadZone.classList.add("is-dragover");
-      });
-    });
-    ["dragleave", "drop"].forEach((evt) => {
-      uploadZone.addEventListener(evt, (e) => {
-        e.preventDefault();
-        uploadZone.classList.remove("is-dragover");
-      });
-    });
-    uploadZone.addEventListener("drop", (e) => {
-      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-      if (f) handlePhotoFile(f);
+    bindPhotoUploader({
+      zoneId: "uploadZone", inputId: "photoInput", previewId: "photoPreview",
+      imgId: "photoPreviewImg", nameId: "photoFileName", sizeId: "photoFileSize",
+      removeBtnId: "btnRemovePhoto", errId: "errPhoto",
+      onSet: (v) => { state.classPhoto = v; }
     });
 
-    $("btnRemovePhoto").addEventListener("click", () => {
-      selectedPhoto = null;
-      $("photoInput").value = "";
-      $("photoPreviewImg").src = "";
-      $("photoPreview").classList.remove("show");
-      $("uploadZone").style.display = "block";
-    });
-
-    // Validation helpers
-    function setFieldError(inputId, errId, customMsg) {
+    /* ================= VALIDATION & RECEIPT HELPERS ================= */
+    function setFieldError(inputId, errId, msg) {
       const el = $(inputId);
       const err = $(errId);
       if (el) el.classList.add("is-invalid");
-      if (err) {
-        if (customMsg) err.textContent = customMsg;
-        err.classList.add("show");
-      }
+      if (err) { if (msg) err.textContent = msg; err.classList.add("show"); }
     }
-
     function clearFieldError(inputId, errId) {
       const el = $(inputId);
       const err = $(errId);
@@ -1214,213 +1714,387 @@
       if (err) err.classList.remove("show");
     }
 
-    function showFormAlert(msg) {
-      const box = $("formAlert");
-      box.textContent = msg;
-      box.classList.add("show");
-    }
-    function hideFormAlert() {
-      $("formAlert").classList.remove("show");
-    }
-
-    function getResolvedValue(selectId, otherId) {
-      const val = $(selectId).value;
-      return val === "__other__" ? $(otherId).value.trim() : val.trim();
-    }
-
-    function validateForm() {
-      hideFormAlert();
-      let ok = true;
-      let firstBad = null;
-      const mark = (id, errId, msg) => {
-        setFieldError(id, errId, msg);
-        ok = false;
-        if (!firstBad) firstBad = $(id);
-      };
-
-      const name = $("coachName").value.trim();
-      if (!name) mark("coachName", "errCoachName");
-      else clearFieldError("coachName", "errCoachName");
-
-      const email = $("coachEmail").value.trim();
-      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) mark("coachEmail", "errCoachEmail");
-      else clearFieldError("coachEmail", "errCoachEmail");
-
-      const sessionDate = $("sessionDate").value;
-      if (!sessionDate) mark("sessionDate", "errSessionDate");
-      else clearFieldError("sessionDate", "errSessionDate");
-
-      const startTime = $("startTime").value;
-      if (!startTime) mark("startTime", "errStartTime");
-      else clearFieldError("startTime", "errStartTime");
-
-      const endTime = $("endTime").value;
-      if (!endTime || (startTime && endTime <= startTime)) mark("endTime", "errEndTime");
-      else clearFieldError("endTime", "errEndTime");
-
-      const komponen = getResolvedValue("komponenKelas", "komponenOther");
-      if (!komponen) mark("komponenKelas", "errKomponen");
-      else clearFieldError("komponenKelas", "errKomponen");
-
-      const cabang = getResolvedValue("namaCabang", "cabangOther");
-      if (!cabang) mark("namaCabang", "errCabang");
-      else clearFieldError("namaCabang", "errCabang");
-
-      const kode = $("kodeKelas").value.trim();
-      if (!kode) mark("kodeKelas", "errKodeKelas");
-      else clearFieldError("kodeKelas", "errKodeKelas");
-
-      if (!selectedPhoto) mark("uploadZone", "errPhoto");
-      else clearFieldError("uploadZone", "errPhoto");
-
-      if (softGateRequired && !$("alasanBeda").value.trim()) {
-        mark("alasanBeda", "errAlasanBeda");
-      } else {
-        clearFieldError("alasanBeda", "errAlasanBeda");
-      }
-
-      if (firstBad && typeof firstBad.focus === "function") {
-        firstBad.scrollIntoView({ behavior: "smooth", block: "center" });
-        firstBad.focus();
-      }
-      return ok;
-    }
-
-    function setLoading(loading) {
-      const btn = $("btnSubmit");
-      btn.disabled = loading;
-      btn.classList.toggle("is-loading", loading);
-      $("btnSubmitText").textContent = loading ? "Mengirim absen & unggah foto..." : "Kirim Absen Kelas";
-    }
-
-    function renderReceipt(payload, serverData) {
-      const rows = [
-        ["Tanggal Sesi", payload.tanggalSesi],
-        ["Waktu", `${payload.startTime} – ${payload.endTime}`],
-        ["Nama Coach", payload.namaCoach],
-        ["Email", payload.emailCoach],
-        ["Komponen Kelas", payload.komponenKelas],
-        ["Nama Cabang", payload.namaCabang],
-        ["Kode Kelas", payload.kodeKelas],
-        ["Status", (serverData && serverData.statusValidasi) || "Tercatat"]
-      ];
+    function showReceipt(title, sub, rows, photoUrl, nextTabNum, nextLabel) {
+      $("receiptTitle").textContent = title;
+      $("receiptSub").textContent = sub;
       const dl = $("receiptList");
       dl.innerHTML = "";
       rows.forEach(([k, v]) => {
         const div = document.createElement("div");
         div.className = "receipt-row";
-        const dt = document.createElement("dt");
-        dt.textContent = k;
-        const dd = document.createElement("dd");
-        dd.textContent = v;
-        div.append(dt, dd);
+        div.innerHTML = `<dt></dt><dd></dd>`;
+        div.querySelector("dt").textContent = k;
+        div.querySelector("dd").textContent = v;
         dl.appendChild(div);
       });
-
-      if (serverData && serverData.photoUrl) {
+      if (photoUrl) {
         const div = document.createElement("div");
         div.className = "receipt-row";
-        const dt = document.createElement("dt");
-        dt.textContent = "Bukti Foto Drive";
-        const dd = document.createElement("dd");
-        const a = document.createElement("a");
-        a.href = serverData.photoUrl;
-        a.target = "_blank";
-        a.rel = "noopener noreferrer";
-        a.textContent = "Buka foto di Google Drive";
-        dd.appendChild(a);
-        div.append(dt, dd);
+        div.innerHTML = `<dt>Bukti Foto Drive</dt><dd><a target="_blank" rel="noopener noreferrer">Buka foto di Google Drive</a></dd>`;
+        div.querySelector("a").href = photoUrl;
         dl.appendChild(div);
       }
-    }
-
-    function resetSessionFields() {
-      $("sessionDate").value = getTodayISO();
-      $("startTime").value = "";
-      $("endTime").value = "";
-      $("komponenKelas").value = "";
-      $("komponenOther").value = "";
-      $("komponenOther").classList.remove("show");
-      $("kodeKelas").value = "";
-      $("alasanBeda").value = "";
-      softGateRequired = false;
-      $("softGateBox").classList.remove("show");
-      $("btnRemovePhoto").click();
-      hideFormAlert();
-    }
-
-    $("btnResetForm").addEventListener("click", () => {
-      resetSessionFields();
-      showToast("Isian sesi dibersihkan (Nama & Email tetap tersimpan).");
-    });
-
-    $("btnNewEntry").addEventListener("click", () => {
-      resetSessionFields();
-      const saved = loadIdentity();
-      applyIdentityToForm(saved);
-      showView("viewForm");
-    });
-
-    $("absenForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      if (!validateForm()) return;
-
-      const payload = {
-        action: "submitAbsen",
-        tanggalSesi: $("sessionDate").value,
-        startTime: $("startTime").value,
-        endTime: $("endTime").value,
-        namaCoach: $("coachName").value.trim(),
-        emailCoach: $("coachEmail").value.trim(),
-        komponenKelas: getResolvedValue("komponenKelas", "komponenOther"),
-        namaCabang: getResolvedValue("namaCabang", "cabangOther"),
-        kodeKelas: $("kodeKelas").value.trim(),
-        alasanBedaJadwal: $("alasanBeda").value.trim(),
-        photo: {
-          fileName: selectedPhoto.name,
-          mimeType: selectedPhoto.mimeType,
-          base64: selectedPhoto.base64
-        }
+      const nextBtn = $("btnReceiptNext");
+      nextBtn.textContent = nextLabel;
+      nextBtn.onclick = () => {
+        showView("viewPortal");
+        switchTab(nextTabNum);
       };
+      $("btnReceiptBack").onclick = () => {
+        showView("viewPortal");
+        switchTab(state.lastFormSubmitted);
+      };
+      showView("viewSuccess");
+    }
 
-      // Save coach identity to browser cache immediately
-      saveIdentity(payload.namaCoach, payload.emailCoach, payload.namaCabang);
+    /* ================= SUBMIT FORM 1: KETERSEDIAAN ================= */
+    $("btnClearSlots").addEventListener("click", () => {
+      state.selectedSlotIds.clear();
+      renderSlotFiltersAndGrid();
+    });
+
+    $("formAvail").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      $("alertAvail").classList.remove("show");
+
+      const nama = $("aName").value.trim();
+      const email = $("aEmail").value.trim();
+      const phone = $("aPhone").value.trim();
+      let ok = true;
+      if (!nama) { setFieldError("aName", "errAName"); ok = false; } else clearFieldError("aName", "errAName");
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setFieldError("aEmail", "errAEmail"); ok = false; } else clearFieldError("aEmail", "errAEmail");
+      if (!phone) { setFieldError("aPhone", "errAPhone"); ok = false; } else clearFieldError("aPhone", "errAPhone");
+      if (!state.selectedSlotIds.size) { setFieldError("slotGrid", "errASlots"); ok = false; } else clearFieldError("slotGrid", "errASlots");
+      if (!ok) return;
+
+      const selectedSlots = state.slots.filter((s) => state.selectedSlotIds.has(s.slotId));
+      saveIdentity(nama, email, phone, selectedSlots[0] ? selectedSlots[0].branch : "");
 
       if (!GAS_WEB_APP_URL) {
-        showFormAlert("URL Web App Google Apps Script belum diatur di index.html (GAS_WEB_APP_URL). Identitas kamu sudah tersimpan di cache browser, tapi data belum dikirim ke Spreadsheet.");
+        $("alertAvail").textContent = "URL GAS belum diatur. Identitas sudah tersimpan di cache browser, tetapi data belum terkirim ke Spreadsheet.";
+        $("alertAvail").classList.add("show");
         return;
       }
 
-      setLoading(true);
+      const btn = $("btnSubmitAvail");
+      btn.disabled = true; btn.classList.add("is-loading");
+      $("txtSubmitAvail").textContent = "Menyimpan ketersediaan...";
       try {
         const res = await fetch(GAS_WEB_APP_URL, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify(payload)
+          body: JSON.stringify({
+            action: "submitAvailability",
+            namaCoach: nama,
+            emailCoach: email,
+            noHp: phone,
+            selectedSlots: selectedSlots,
+            catatan: $("aNote").value.trim()
+          })
         });
         const data = await res.json();
-
         if (!data || !data.ok) {
+          $("alertAvail").textContent = (data && data.message) || "Gagal menyimpan ketersediaan.";
+          $("alertAvail").classList.add("show");
+          return;
+        }
+        state.lastFormSubmitted = "1";
+        state.selectedSlotIds.clear();
+        loadBootstrapFromGAS();
+        showReceipt(
+          "Ketersediaan tercatat (Draft)!",
+          "Data masuk ke [Dec-26] - Coach Data. Lanjutkan upload bukti training robot agar bisa menjadi Coach Final.",
+          [
+            ["Nama Coach", nama],
+            ["No. HP", phone],
+            ["Jumlah Sesi Diajukan", `${selectedSlots.length} sesi`],
+            ["Cabang", Array.from(new Set(selectedSlots.map((s) => s.branch))).join(", ")]
+          ],
+          null,
+          "2",
+          "Lanjut Upload Bukti Training"
+        );
+      } catch (err) {
+        $("alertAvail").textContent = "Gagal terhubung ke server Apps Script: " + err.message;
+        $("alertAvail").classList.add("show");
+      } finally {
+        btn.disabled = false; btn.classList.remove("is-loading");
+        $("txtSubmitAvail").textContent = "Simpan Ketersediaan";
+      }
+    });
+
+    /* ================= SUBMIT FORM 2: BUKTI TRAINING ================= */
+    $("formTrain").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      $("alertTrain").classList.remove("show");
+
+      const nama = $("tName").value.trim();
+      const email = $("tEmail").value.trim();
+      const materi = $("tMateri").value;
+      const cabang = $("tCabang").value;
+      const tgl = $("tDate").value;
+      let ok = true;
+      if (!nama) { setFieldError("tName", "errTName"); ok = false; } else clearFieldError("tName", "errTName");
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setFieldError("tEmail", "errTEmail"); ok = false; } else clearFieldError("tEmail", "errTEmail");
+      if (!materi) { setFieldError("tMateri", "errTMateri"); ok = false; } else clearFieldError("tMateri", "errTMateri");
+      if (!cabang) { setFieldError("tCabang", "errTCabang"); ok = false; } else clearFieldError("tCabang", "errTCabang");
+      if (!tgl) { setFieldError("tDate", "errTDate"); ok = false; } else clearFieldError("tDate", "errTDate");
+      if (!state.trainPhoto) { setFieldError("tUploadZone", "errTPhoto"); ok = false; } else clearFieldError("tUploadZone", "errTPhoto");
+      if (!ok) return;
+
+      saveIdentity(nama, email, $("aPhone").value.trim(), cabang);
+
+      if (!GAS_WEB_APP_URL) {
+        $("alertTrain").textContent = "URL GAS belum diatur. Deploy code.gs lalu tempel URL-nya ke DEFAULT_GAS_WEB_APP_URL.";
+        $("alertTrain").classList.add("show");
+        return;
+      }
+
+      const btn = $("btnSubmitTrain");
+      btn.disabled = true; btn.classList.add("is-loading");
+      $("txtSubmitTrain").textContent = "Mengunggah foto training...";
+      try {
+        const res = await fetch(GAS_WEB_APP_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "submitTraining",
+            namaCoach: nama,
+            emailCoach: email,
+            noHp: $("aPhone").value.trim(),
+            cabangLatihan: cabang,
+            materiTraining: materi,
+            tanggalLatihan: tgl,
+            latihanBareng: $("tPartners").value.trim(),
+            catatanKit: $("tKitNote").value.trim(),
+            photo: {
+              fileName: state.trainPhoto.name,
+              mimeType: state.trainPhoto.mimeType,
+              base64: state.trainPhoto.base64
+            }
+          })
+        });
+        const data = await res.json();
+        if (!data || !data.ok) {
+          $("alertTrain").textContent = (data && data.message) || "Gagal menyimpan bukti training.";
+          $("alertTrain").classList.add("show");
+          return;
+        }
+        state.lastFormSubmitted = "2";
+        $("tMateri").value = "";
+        $("tKitNote").value = "";
+        $("btnTRemovePhoto").click();
+        loadBootstrapFromGAS();
+        showReceipt(
+          "Bukti training berhasil dikirim!",
+          "Foto tersimpan di Drive Training dan menunggu validasi tim Academic di [Dec-26] - Coach Data.",
+          [
+            ["Nama Coach", nama],
+            ["Materi", materi],
+            ["Cabang Latihan", cabang],
+            ["Tanggal Latihan", tgl],
+            ["Status", "Menunggu Validasi"]
+          ],
+          data.photoUrl,
+          "2",
+          "Upload Materi Lainnya"
+        );
+      } catch (err) {
+        $("alertTrain").textContent = "Gagal terhubung ke server Apps Script: " + err.message;
+        $("alertTrain").classList.add("show");
+      } finally {
+        btn.disabled = false; btn.classList.remove("is-loading");
+        $("txtSubmitTrain").textContent = "Kirim Bukti Training";
+      }
+    });
+
+    /* ================= SUBMIT FORM 3: ABSEN KELAS (HARD + SOFT GATE) ================= */
+    $("komponenKelas").addEventListener("change", () => {
+      clearFieldError("komponenKelas", "errKomponen");
+      updateInlineAbsenGate();
+    });
+
+    $("btnGoTrainingFromGate").addEventListener("click", () => {
+      if (state.blockedMateri) $("tMateri").value = state.blockedMateri;
+      switchTab("2");
+      showToast("Silakan unggah bukti training terlebih dahulu.");
+    });
+
+    function resetAbsenSession() {
+      $("sessionDate").value = getTodayISO();
+      $("startTime").value = "";
+      $("endTime").value = "";
+      $("komponenKelas").value = "";
+      $("kodeKelas").value = "";
+      $("alasanBeda").value = "";
+      state.softGateRequired = false;
+      $("softGateBox").classList.remove("show");
+      $("formAlert").classList.remove("show");
+      $("liveGateInline").className = "gate-status-inline";
+      $("btnRemovePhoto").click();
+    }
+
+    $("btnResetForm").addEventListener("click", () => {
+      resetAbsenSession();
+      showToast("Isian sesi absen dibersihkan.");
+    });
+
+    $("absenForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      $("formAlert").classList.remove("show");
+      $("formAlertActions").style.display = "none";
+
+      const nama = $("coachName").value.trim();
+      const email = $("coachEmail").value.trim();
+      const tgl = $("sessionDate").value;
+      const start = $("startTime").value;
+      const end = $("endTime").value;
+      const komponen = $("komponenKelas").value;
+      const cabang = $("namaCabang").value;
+      const kode = $("kodeKelas").value.trim();
+
+      let ok = true;
+      if (!nama) { setFieldError("coachName", "errCoachName"); ok = false; } else clearFieldError("coachName", "errCoachName");
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setFieldError("coachEmail", "errCoachEmail"); ok = false; } else clearFieldError("coachEmail", "errCoachEmail");
+      if (!tgl) { setFieldError("sessionDate", "errSessionDate"); ok = false; } else clearFieldError("sessionDate", "errSessionDate");
+      if (!start) { setFieldError("startTime", "errStartTime"); ok = false; } else clearFieldError("startTime", "errStartTime");
+      if (!end || (start && end <= start)) { setFieldError("endTime", "errEndTime"); ok = false; } else clearFieldError("endTime", "errEndTime");
+      if (!komponen) { setFieldError("komponenKelas", "errKomponen"); ok = false; } else clearFieldError("komponenKelas", "errKomponen");
+      if (!cabang) { setFieldError("namaCabang", "errCabang"); ok = false; } else clearFieldError("namaCabang", "errCabang");
+      if (!kode) { setFieldError("kodeKelas", "errKodeKelas"); ok = false; } else clearFieldError("kodeKelas", "errKodeKelas");
+      if (!state.classPhoto) { setFieldError("uploadZone", "errPhoto"); ok = false; } else clearFieldError("uploadZone", "errPhoto");
+      if (state.softGateRequired && !$("alasanBeda").value.trim()) { setFieldError("alasanBeda", "errAlasanBeda"); ok = false; } else clearFieldError("alasanBeda", "errAlasanBeda");
+      if (!ok) return;
+
+      saveIdentity(nama, email, $("aPhone").value.trim(), cabang);
+
+      if (!GAS_WEB_APP_URL) {
+        $("formAlertMsg").textContent = "URL GAS belum diatur. Deploy code.gs lalu tempel URL-nya ke DEFAULT_GAS_WEB_APP_URL di index.html.";
+        $("formAlert").classList.add("show");
+        return;
+      }
+
+      const btn = $("btnSubmit");
+      btn.disabled = true; btn.classList.add("is-loading");
+      $("btnSubmitText").textContent = "Memvalidasi & mengirim absen...";
+      try {
+        const res = await fetch(GAS_WEB_APP_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "submitAbsen",
+            tanggalSesi: tgl,
+            startTime: start,
+            endTime: end,
+            namaCoach: nama,
+            emailCoach: email,
+            komponenKelas: komponen,
+            namaCabang: cabang,
+            kodeKelas: kode,
+            alasanBedaJadwal: $("alasanBeda").value.trim(),
+            photo: {
+              fileName: state.classPhoto.name,
+              mimeType: state.classPhoto.mimeType,
+              base64: state.classPhoto.base64
+            }
+          })
+        });
+        const data = await res.json();
+        if (!data || !data.ok) {
+          if (data && data.hardGateBlocked) {
+            state.blockedMateri = data.materi || komponen;
+            $("formAlertMsg").textContent = data.message;
+            $("formAlertActions").style.display = "block";
+            $("formAlert").classList.add("show");
+            return;
+          }
           if (data && data.needsReason) {
-            softGateRequired = true;
+            state.softGateRequired = true;
             if (data.message) $("softGateMsg").textContent = data.message;
             $("softGateBox").classList.add("show");
             $("alasanBeda").focus();
             showToast("Sesi berbeda dari jadwal. Isi alasan dulu lalu kirim ulang.");
             return;
           }
-          showFormAlert((data && data.message) || "Gagal menyimpan absen. Coba kirim ulang.");
+          $("formAlertMsg").textContent = (data && data.message) || "Gagal menyimpan absen kelas.";
+          $("formAlert").classList.add("show");
           return;
         }
 
-        renderReceipt(payload, data);
-        showView("viewSuccess");
+        state.lastFormSubmitted = "3";
+        resetAbsenSession();
+        showReceipt(
+          "Absen kelas berhasil tercatat!",
+          "Data sudah masuk ke [Dec-26] - Class Data dan foto tersimpan di Drive.",
+          [
+            ["Tanggal Sesi", tgl],
+            ["Waktu", `${start} - ${end}`],
+            ["Nama Coach", nama],
+            ["Komponen Kelas", komponen],
+            ["Nama Cabang", cabang],
+            ["Kode Kelas", kode],
+            ["Status Validasi", data.statusValidasi || "Oke · Sesuai"]
+          ],
+          data.photoUrl,
+          "3",
+          "Isi Absen Sesi Lainnya"
+        );
       } catch (err) {
-        showFormAlert("Gagal terhubung ke server Apps Script. Pastikan koneksi internet stabil dan Web App sudah di-deploy dengan akses 'Anyone'. (" + err.message + ")");
+        $("formAlertMsg").textContent = "Gagal terhubung ke server Apps Script: " + err.message;
+        $("formAlert").classList.add("show");
       } finally {
-        setLoading(false);
+        btn.disabled = false; btn.classList.remove("is-loading");
+        $("btnSubmitText").textContent = "Kirim Absen Kelas";
       }
     });
+
+    /* ================= INIT & CONFIRMATION ACTIONS ================= */
+    $("btnConfirmContinue").addEventListener("click", () => {
+      applyIdentityAcrossForms(loadIdentity());
+      showView("viewPortal");
+      loadBootstrapFromGAS();
+    });
+
+    function switchAccount() {
+      clearIdentity();
+      applyIdentityAcrossForms(null);
+      state.coachStatus = null;
+      renderTrainingBadges(null);
+      showView("viewPortal");
+      showToast("Akun dibersihkan. Silakan isi nama & email baru.");
+    }
+    $("btnConfirmSwitch").addEventListener("click", switchAccount);
+    $("btnStripSwitch").addEventListener("click", switchAccount);
+
+    function initApp() {
+      if (!GAS_WEB_APP_URL) $("configBanner").classList.add("show");
+      $("sessionDate").value = getTodayISO();
+      $("tDate").value = getTodayISO();
+
+      const fallbackBranches = Array.from(new Set(state.slots.map((s) => s.branch)));
+      state.branches = fallbackBranches;
+      populateBranchSelects(fallbackBranches);
+      renderSlotFiltersAndGrid();
+
+      const tabParam = urlParams.get("tab");
+      if (tabParam === "1" || tabParam === "2" || tabParam === "3") {
+        switchTab(tabParam);
+      }
+
+      const saved = loadIdentity();
+      if (saved) {
+        $("confirmAvatar").textContent = getInitials(saved.name);
+        $("confirmName").textContent = saved.name;
+        $("confirmEmail").textContent = saved.email;
+        if (saved.phone) { $("confirmPhone").textContent = saved.phone; $("confirmPhone").style.display = "block"; }
+        if (saved.branch) { $("confirmBranchChip").textContent = "Cabang terakhir: " + saved.branch; $("confirmBranchChip").style.display = "inline-block"; }
+        showView("viewConfirm");
+      } else {
+        applyIdentityAcrossForms(null);
+        showView("viewPortal");
+        loadBootstrapFromGAS();
+      }
+    }
 
     initApp();
   </script>
