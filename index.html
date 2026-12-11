@@ -403,6 +403,45 @@
     }
     .geo-note svg { width: 20px; height: 20px; flex: none; margin-top: 1px; color: #B45309; }
 
+    .geo-example {
+      margin-bottom: 12px;
+      border: 2px solid var(--c-soft);
+      border-radius: 14px;
+      overflow: hidden;
+      background: #F8FAFC;
+    }
+    .geo-example img {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 360px;
+      object-fit: cover;
+    }
+    .geo-example figcaption {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 8px 12px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--ink-2);
+      background: #FFFFFF;
+      border-top: 1px solid #ECEAE4;
+    }
+    .geo-example figcaption .badge-ok {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: #D6F1E0;
+      color: #12673A;
+      font-weight: 700;
+      font-size: 0.74rem;
+    }
+
     .upload-zone {
       position: relative;
       border: 2.5px dashed var(--navy);
@@ -782,6 +821,14 @@
                 <strong>Foto Wajib ber-GEO TAG ya.</strong> Pastikan foto menampilkan suasana kelas lengkap dengan cap lokasi, koordinat, dan tanggal/jam (misal dari aplikasi <em>GPS Map Camera</em>). Format gambar, maks 10 MB.
               </div>
             </div>
+
+            <figure class="geo-example">
+              <img src="assets/contoh-foto-geotag.jpg" alt="Contoh bukti foto kelas ber-geotag menggunakan GPS Map Camera" loading="lazy">
+              <figcaption>
+                <span>Contoh bukti foto kelas yang benar (peta, alamat, koordinat &amp; jam terlihat jelas)</span>
+                <span class="badge-ok">Wajib GEO TAG</span>
+              </figcaption>
+            </figure>
 
             <div id="uploadZone" class="upload-zone">
               <input id="photoInput" type="file" accept="image/*" aria-label="Unggah bukti foto kelas ber-geotag">
