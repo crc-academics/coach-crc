@@ -235,30 +235,37 @@ function readMasterCoachesFromSSOT2() {
   const out = [];
   try {
     const ext = SpreadsheetApp.openById(CONFIG.SSOT2_COACH_MASTER_ID);
-    const sheets = ext.getSheets();
-    // Cari tab yang memiliki kolom nama coach & email/hp
+    const preferred = ext.getSheetByName("Data_Coach");
+    const sheets = preferred ? [preferred] : ext.getSheets();
     for (let s = 0; s < sheets.length; s++) {
       const sh = sheets[s];
       if (sh.getLastRow() < 2) continue;
       const values = sh.getDataRange().getDisplayValues();
-      const headerInfo = findHeaderRow(values, ["nama", "coach"], ["email", "hp", "phone", "wa", "cabang", "branch"]);
+      const headerInfo = findHeaderRow(values, ["coach name", "nama", "coach"], ["email", "phone", "wa", "branch", "cabang"]);
       if (!headerInfo) continue;
 
       const hdr = headerInfo.headers;
-      const colName = findCol(hdr, ["nama lengkap", "nama coach", "coach name", "nama"]);
+      const colName = findCol(hdr, ["coach name", "nama lengkap", "nama coach", "nama"]);
       const colEmail = findCol(hdr, ["email"]);
-      const colPhone = findCol(hdr, ["no. hp", "no hp", "nomor hp", "whatsapp", "wa", "phone", "telp", "telepon"]);
-      const colBranch = findCol(hdr, ["cabang", "branch", "center", "lokasi"]);
+      const colPhone = findCol(hdr, ["phone", "no. hp", "no hp", "whatsapp", "wa", "telp"]);
+      const colBranch1 = findCol(hdr, ["primary branch", "cabang utama", "cabang", "branch"]);
+      const colBranch2 = findCol(hdr, ["secondary branch", "cabang 2"]);
+      const colStatus = findCol(hdr, ["status"]);
 
       if (colName === -1) continue;
 
       const seen = {};
       for (let r = headerInfo.rowIndex + 1; r < values.length; r++) {
         const name = String(values[r][colName] || "").trim();
-        if (!name || name.toLowerCase() === "nama") continue;
+        if (!name || name.toLowerCase() === "coach name" || name.toLowerCase() === "nama") continue;
+        const status = colStatus !== -1 ? String(values[r][colStatus] || "").trim().toLowerCase() : "";
+        if (status && status.indexOf("inactive") !== -1) continue;
+
         const email = colEmail !== -1 ? String(values[r][colEmail] || "").trim() : "";
         const phone = colPhone !== -1 ? String(values[r][colPhone] || "").trim() : "";
-        const branch = colBranch !== -1 ? String(values[r][colBranch] || "").trim() : "";
+        const b1 = colBranch1 !== -1 ? String(values[r][colBranch1] || "").trim() : "";
+        const b2 = colBranch2 !== -1 ? String(values[r][colBranch2] || "").trim() : "";
+        const branch = [b1, b2].filter(Boolean).join(", ");
         const key = (email || name).toLowerCase();
         if (seen[key]) continue;
         seen[key] = true;
@@ -328,59 +335,42 @@ function readScheduleFromAllLead() {
     if (!sh || sh.getLastRow() < 2) return getFallbackHolidaySlots();
 
     const values = sh.getDataRange().getDisplayValues();
-    const headerInfo = findHeaderRow(values, ["cabang", "branch"], ["week", "hari", "tanggal", "builder", "engineer", "sesi", "jam"]);
-    if (!headerInfo) return getFallbackHolidaySlots();
+    let currentWeek = "";
 
-    const hdr = headerInfo.headers;
-    const colBranch = findCol(hdr, ["nama cabang", "cabang", "branch", "center"]);
-    const colWeek = findCol(hdr, ["week", "minggu"]);
-    const colDay = findCol(hdr, ["hari", "day", "tanggal", "date", "jadwal"]);
-    const colBuilder = findCol(hdr, ["jam builder", "builder"]);
-    const colEngineer = findCol(hdr, ["jam engineer", "engineer"]);
-    const colRombel = findCol(hdr, ["rombel", "komponen", "materi", "program", "level"]);
-    const colTime = findCol(hdr, ["jam", "waktu", "time", "sesi"]);
+    // Struktur asli Holiday Program Schedule:
+    // Blok per minggu diawali baris col[0] == "BRANCH" & col[1] == "WEEK 1\n(14-20 Desember)"
+    // Diikuti 2 baris subheader (Builder/Engineer, lalu Day 1 | Sesi | Day 2 | Sesi | Day 1 | Sesi | Day 2 | Sesi)
+    // Lalu baris cabang: col[0]=Branch, col[1..2]=Builder D1, col[3..4]=Builder D2, col[5..6]=Engineer D1, col[7..8]=Engineer D2
+    for (let r = 0; r < values.length; r++) {
+      const row = values[r];
+      const c0 = String(row[0] || "").trim();
+      const c1 = String(row[1] || "").trim();
+      const c0Lower = c0.toLowerCase();
 
-    if (colBranch === -1) return getFallbackHolidaySlots();
-
-    for (let r = headerInfo.rowIndex + 1; r < values.length; r++) {
-      const branch = String(values[r][colBranch] || "").trim();
-      if (!branch) continue;
-      const weekVal = colWeek !== -1 ? String(values[r][colWeek] || "").trim() : "";
-      const dayVal = colDay !== -1 ? String(values[r][colDay] || "").trim() : "";
-
-      // Pola 1: tabel sudah per sesi (ada kolom rombel/materi eksplisit)
-      if (colRombel !== -1 && String(values[r][colRombel] || "").trim()) {
-        const materi = normalizeMateri(values[r][colRombel]);
-        const timeVal = colTime !== -1 ? String(values[r][colTime] || "").trim() : "";
-        const weekLabel = weekVal || "Week 1";
-        slots.push({
-          slotId: makeSlotId(branch, weekLabel, materi),
-          branch: branch,
-          week: weekLabel,
-          dayDate: dayVal || "-",
-          time: timeVal || "-",
-          materi: materi
-        });
+      if (c0Lower === "branch" || c0Lower === "cabang") {
+        currentWeek = c1.replace(/\s+/g, " ").trim() || "Week";
         continue;
       }
+      if (!currentWeek || !c0) continue;
+      if (c0Lower === "holiday program schedule" || c0Lower === "builder" || c0Lower === "day 1") continue;
 
-      // Pola 2: tabel ringkas per cabang (kolom Jam Builder & Jam Engineer) -> ekspansi ke Week 1-3 x Day 1 & Day 2
-      const bTime = colBuilder !== -1 ? String(values[r][colBuilder] || "").trim() : "";
-      const eTime = colEngineer !== -1 ? String(values[r][colEngineer] || "").trim() : "";
-      const weeks = weekVal ? [weekVal] : ["Week 1 (14-20 Des)", "Week 2 (21-27 Des)", "Week 3 (28-31 Des)"];
-      const dayParts = dayVal.split(/&|dan|,/i).map(function (s) { return s.trim(); }).filter(Boolean);
-      const d1Label = dayParts[0] || dayVal || "Day 1";
-      const d2Label = dayParts[1] || dayVal || "Day 2";
+      const pairs = [
+        { materi: "Builder Day 1", dayDate: String(row[1] || "").trim(), time: String(row[2] || "").trim() },
+        { materi: "Builder Day 2", dayDate: String(row[3] || "").trim(), time: String(row[4] || "").trim() },
+        { materi: "Engineer Day 1", dayDate: String(row[5] || "").trim(), time: String(row[6] || "").trim() },
+        { materi: "Engineer Day 2", dayDate: String(row[7] || "").trim(), time: String(row[8] || "").trim() }
+      ];
 
-      weeks.forEach(function (wk) {
-        if (bTime || (!bTime && !eTime)) {
-          slots.push({ slotId: makeSlotId(branch, wk, "Builder Day 1"), branch: branch, week: wk, dayDate: d1Label, time: bTime || "Belum diatur", materi: "Builder Day 1" });
-          slots.push({ slotId: makeSlotId(branch, wk, "Builder Day 2"), branch: branch, week: wk, dayDate: d2Label, time: bTime || "Belum diatur", materi: "Builder Day 2" });
-        }
-        if (eTime || (!bTime && !eTime)) {
-          slots.push({ slotId: makeSlotId(branch, wk, "Engineer Day 1"), branch: branch, week: wk, dayDate: d1Label, time: eTime || "Belum diatur", materi: "Engineer Day 1" });
-          slots.push({ slotId: makeSlotId(branch, wk, "Engineer Day 2"), branch: branch, week: wk, dayDate: d2Label, time: eTime || "Belum diatur", materi: "Engineer Day 2" });
-        }
+      pairs.forEach(function (p) {
+        if (!p.dayDate && !p.time) return;
+        slots.push({
+          slotId: makeSlotId(c0, currentWeek, p.materi),
+          branch: c0,
+          week: currentWeek,
+          dayDate: p.dayDate || "-",
+          time: p.time || "Jam belum diatur",
+          materi: p.materi
+        });
       });
     }
   } catch (err) {
@@ -425,6 +415,22 @@ function writeSyncedSchedule(syncSheet, slots) {
 
 function mergeSlotsIntoClassData(classSheet, slots) {
   if (!slots.length) return;
+  const validIds = {};
+  slots.forEach(function (s) { validIds[s.slotId] = true; });
+
+  // Hapus baris slot usang yang belum memiliki data absensi (kolom 11 kosong)
+  const lastRowBefore = classSheet.getLastRow();
+  if (lastRowBefore >= 2) {
+    const existingAll = classSheet.getRange(2, 1, lastRowBefore - 1, 11).getDisplayValues();
+    for (let i = existingAll.length - 1; i >= 0; i--) {
+      const sid = String(existingAll[i][0] || "").trim();
+      const hasAbsen = Boolean(String(existingAll[i][10] || "").trim());
+      if (!hasAbsen && !validIds[sid]) {
+        classSheet.deleteRow(i + 2);
+      }
+    }
+  }
+
   const lastRow = classSheet.getLastRow();
   const existing = lastRow >= 2 ? classSheet.getRange(2, 1, lastRow - 1, 6).getDisplayValues() : [];
   const rowBySlot = {};
@@ -537,6 +543,9 @@ function doGet(e) {
     const action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action).trim() : "bootstrap";
     const ss = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
 
+    if (action === "setup") {
+      return jsonResponse(setupAllSheets());
+    }
     if (action === "sync") {
       return jsonResponse(syncExternalData());
     }
