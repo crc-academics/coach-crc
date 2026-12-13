@@ -800,6 +800,8 @@ function formatCoachDataSheet(sh) {
 
   trimExcessGrid(sh, lastR + 3, cols);
 
+  // Lepas freeze kolom dulu: Sheets menolak merge yang melewati batas kolom beku
+  sh.setFrozenColumns(0);
   // Unmerge & merge ulang Row 1 group banners
   sh.getRange(1, 1, 1, cols).breakApart();
   const groups = [
@@ -886,6 +888,7 @@ function formatClassDataSheet(sh) {
 
   trimExcessGrid(sh, lastR + 4, cols);
 
+  sh.setFrozenColumns(0);
   sh.getRange(1, 1, 1, cols).breakApart();
   const groups = [
     { a1: "A1:F1", h1: "#1E3A8A", h2: "#172554" },
