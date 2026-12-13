@@ -1,26 +1,16 @@
 /**
- * Google Apps Script — Portal Holiday Program Coach CRC (3 Form + Auto-Sync SSOT)
+ * Google Apps Script — Portal Holiday Program Coach CRC (SSOT Layout Standard)
  * Akun target: ahmadyazid.ruangguru@gmail.com
  *
  * Sumber & Target Data:
- * - SSOT Target       : 1sN1tUtBXasz0h8tfncN_t6he_mcsrywl5eCsTdjoJpk
- *   - Tab 1 (Academic): [Dec-26] - Coach Data
- *   - Tab 2 (Cabang)  : [Dec-26] - Class Data (fallback gid: 1044030502)
- *   - Tab Sistem      : _Sync_Schedule, _Log_Availability, _Log_Training
- * - SSOT 2 (Master)   : 1gn0LFna8A3FnXSROIhzFHyMjsvcXdqPDSr4hzX_3IHU
- * - All Lead Schedule : 1L95EZpUTdzmBKqtGgG99jTHduD01J03ChaaxIVW8bIc (tab: Holiday Program Schedule, gid: 513044843)
- * - Drive Training    : 13ov5X2ZX27CZIgNgRz1_fqSxRySTihLu (Foto bukti training ber-geotag)
- * - Drive Absen Kelas : 1USPWMdJh_TldVsLJvHn7u3AgtAzZiQEy (Foto bukti absen kelas ber-geotag)
- *
- * Cara Setup & Deploy:
- * 1. Buka Spreadsheet SSOT Target -> Extensions -> Apps Script (atau script.google.com dengan akun ahmadyazid.ruangguru@gmail.com).
- * 2. Tempel seluruh isi file ini ke Code.gs, lalu Save.
- * 3. Jalankan fungsi `setupAllSheets` sekali (beri izin akses Sheets & Drive).
- * 4. Jalankan `installSyncTrigger` sekali agar jadwal & master coach auto-sync tiap 15 menit.
- * 5. Klik Deploy -> New deployment -> Web app:
- *    - Execute as: Me (ahmadyazid.ruangguru@gmail.com)
- *    - Who has access: Anyone
- * 6. Copy URL Web App (/exec) dan tempel ke DEFAULT_GAS_WEB_APP_URL di index.html.
+ * - SSOT6 Target      : 1sN1tUtBXasz0h8tfncN_t6he_mcsrywl5eCsTdjoJpk
+ *   - Tab Academic    : [Dec-26] - Coach Data (2-row grouped SSOT layout, 23 kolom)
+ *   - Tab Cabang      : [Dec-26] - Class Data (2-row grouped SSOT layout, 20 kolom)
+ *   - Tab Sistem      : _Sync_Schedule, _Log_Availability, _Log_Training (auto-hidden)
+ * - SSOT 2 (Master)   : 1gn0LFna8A3FnXSROIhzFHyMjsvcXdqPDSr4hzX_3IHU (tab: Data_Coach)
+ * - All Lead Schedule : 1L95EZpUTdzmBKqtGgG99jTHduD01J03ChaaxIVW8bIc (tab: Holiday Program Schedule)
+ * - Drive Training    : 13ov5X2ZX27CZIgNgRz1_fqSxRySTihLu
+ * - Drive Absen Kelas : 1USPWMdJh_TldVsLJvHn7u3AgtAzZiQEy
  */
 
 const CONFIG = {
@@ -42,117 +32,131 @@ const CONFIG = {
   CLASS_DRIVE_FOLDER_ID: "1USPWMdJh_TldVsLJvHn7u3AgtAzZiQEy",
 
   TIMEZONE: "Asia/Jakarta",
-  ENABLE_COACH_GATE: true
+  ENABLE_COACH_GATE: true,
+  DATA_START_ROW: 3
 };
 
+// Posisi kolom di [Dec-26] - Coach Data (1-based):
+// 1:ID, 2:Nama, 3:Email, 4:NoHP, 5:CabangUtama
+// 6:CabangDiajukan, 7:JmlSesi, 8:RincianDraft
+// 9:BD1 Info, 10:BD1 Foto, 11:BD1 Validasi
+// 12:BD2 Info, 13:BD2 Foto, 14:BD2 Validasi
+// 15:ED1 Info, 16:ED1 Foto, 17:ED1 Validasi
+// 18:ED2 Info, 19:ED2 Foto, 20:ED2 Validasi
+// 21:SkorTraining, 22:StatusKelayakan, 23:CatatanKit
 const MATERI_LIST = [
-  { key: "Builder Day 1", short: "B-D1", colStart: 10 },
-  { key: "Builder Day 2", short: "B-D2", colStart: 14 },
-  { key: "Engineer Day 1", short: "E-D1", colStart: 18 },
-  { key: "Engineer Day 2", short: "E-D2", colStart: 22 }
+  { key: "Builder Day 1", short: "BD1", label: "B-D1", colStart: 9, valCol: 11, colLetter: "K" },
+  { key: "Builder Day 2", short: "BD2", label: "B-D2", colStart: 12, valCol: 14, colLetter: "N" },
+  { key: "Engineer Day 1", short: "ED1", label: "E-D1", colStart: 15, valCol: 17, colLetter: "Q" },
+  { key: "Engineer Day 2", short: "ED2", label: "E-D2", colStart: 18, valCol: 20, colLetter: "T" }
+];
+
+const COACH_GROUP_ROW = [
+  "1. PROFIL MASTER COACH (AUTO-SYNC SSOT 2)", "", "", "", "",
+  "2. KETERSEDIAAN SESI (FORM 1)", "", "",
+  "3. BUKTI TRAINING BUILDER (FORM 2)", "", "", "", "", "",
+  "4. BUKTI TRAINING ENGINEER (FORM 2)", "", "", "", "", "",
+  "5. RINGKASAN KELAYAKAN", "", ""
 ];
 
 const COACH_DATA_HEADERS = [
-  "Coach_ID",
-  "Nama Lengkap Coach Champs",
-  "Email Coach Champs",
-  "No. HP",
+  "ID Coach",
+  "Nama Lengkap Coach",
+  "Email Coach",
+  "No. HP / WA",
   "Cabang Utama",
-  "Cabang Dipilih",
-  "Total Sesi Diajukan",
-  "Daftar Sesi (Draft)",
-  "Catatan Ketersediaan",
-  "B-D1 Tgl Latihan",
-  "B-D1 Cabang",
-  "B-D1 Foto Geotag",
-  "B-D1 Validasi",
-  "B-D2 Tgl Latihan",
-  "B-D2 Cabang",
-  "B-D2 Foto Geotag",
-  "B-D2 Validasi",
-  "E-D1 Tgl Latihan",
-  "E-D1 Cabang",
-  "E-D1 Foto Geotag",
-  "E-D1 Validasi",
-  "E-D2 Tgl Latihan",
-  "E-D2 Cabang",
-  "E-D2 Foto Geotag",
-  "E-D2 Validasi",
-  "Catatan Kendala Kit",
-  "Skor Training",
-  "Status Siap"
+  "Cabang Diajukan",
+  "Jml Sesi",
+  "Rincian Sesi (Draft) & Catatan",
+  "B-D1 Tgl & Cabang",
+  "B-D1 Bukti Foto",
+  "B-D1 Status",
+  "B-D2 Tgl & Cabang",
+  "B-D2 Bukti Foto",
+  "B-D2 Status",
+  "E-D1 Tgl & Cabang",
+  "E-D1 Bukti Foto",
+  "E-D1 Status",
+  "E-D2 Tgl & Cabang",
+  "E-D2 Bukti Foto",
+  "E-D2 Status",
+  "Skor Latihan",
+  "Status Siap Assign",
+  "Catatan Kendala Kit"
+];
+
+const COACH_COL_WIDTHS = [
+  82, 185, 205, 125, 195,
+  175, 78, 250,
+  140, 108, 108, 140, 108, 108,
+  140, 108, 108, 140, 108, 108,
+  96, 138, 200
+];
+
+// Posisi kolom di [Dec-26] - Class Data (1-based, 20 kolom):
+// 1:Kode Sesi, 2:Nama Cabang, 3:Minggu, 4:Hari & Tanggal, 5:Jam Jadwal, 6:Komponen Kelas
+// 7:Pendaftar (Draft), 8:Coach Lolos Training, 9:Coach Final, 10:No. HP Coach Final
+// 11:Status Kehadiran, 12:Tanggal Absen, 13:Jam Aktual, 14:Coach Pengajar, 15:Email Coach,
+// 16:Kode Kelas, 17:Foto Kelas (Geotag), 18:Validasi Training, 19:Alasan Beda Jadwal, 20:Timestamp Submit
+const CLASS_GROUP_ROW = [
+  "1. JADWAL SESI HOLIDAY PROGRAM (AUTO-SYNC ALL LEAD)", "", "", "", "", "",
+  "2. PENUGASAN COACH CABANG (ACUAN AGENT)", "", "", "",
+  "3. REALISASI & ABSENSI MENGAJAR KELAS (FORM 3)", "", "", "", "", "", "", "", "", ""
 ];
 
 const CLASS_DATA_HEADERS = [
-  "Slot_ID",
+  "Kode Sesi",
   "Nama Cabang",
-  "Week",
-  "Hari & Tanggal Sesi",
+  "Minggu",
+  "Hari & Tanggal",
   "Jam Jadwal",
-  "Rombel / Komponen Kelas",
-  "Draft Pendaftar",
-  "Coach Valid (Training Oke)",
+  "Komponen Kelas",
+  "Pendaftar (Draft)",
+  "Coach Lolos Training",
   "Coach Final",
   "No. HP Coach Final",
-  "Timestamp Absen",
-  "Tanggal Sesi Kelas",
-  "Start Time",
-  "End Time",
-  "Nama Lengkap Coach Champs",
-  "Email Coach Champs",
-  "Komponen Kelas (Absen)",
+  "Status Kehadiran",
+  "Tanggal Absen",
+  "Jam Aktual",
+  "Coach yang Mengajar",
+  "Email Coach",
   "Kode Kelas",
-  "Link Bukti Foto Kelas (Geotag)",
-  "Status Validasi Training",
-  "Status Kecocokan Jadwal",
-  "Alasan Jika Beda"
+  "Foto Kelas (Geotag)",
+  "Validasi Training",
+  "Alasan Jika Beda Jadwal",
+  "Timestamp Submit"
+];
+
+const CLASS_COL_WIDTHS = [
+  132, 215, 148, 145, 115, 132,
+  175, 175, 175, 132,
+  132, 112, 115, 175, 195, 108, 125, 118, 220, 145
 ];
 
 const LOG_AVAILABILITY_HEADERS = [
-  "Timestamp",
-  "Nama Coach",
-  "Email Coach",
-  "No. HP",
-  "Cabang",
-  "Slot_ID",
-  "Week",
-  "Tanggal Sesi",
-  "Jam",
-  "Materi",
-  "Catatan"
+  "Timestamp", "Nama Coach", "Email Coach", "No. HP",
+  "Cabang", "Slot_ID", "Week", "Tanggal Sesi", "Jam", "Materi", "Catatan"
 ];
 
 const LOG_TRAINING_HEADERS = [
-  "Timestamp",
-  "Nama Coach",
-  "Email Coach",
-  "Cabang Latihan",
-  "Materi",
-  "Tanggal Latihan",
-  "Latihan Bareng",
-  "Link Foto Geotag",
-  "Catatan Kit"
+  "Timestamp", "Nama Coach", "Email Coach", "Cabang Latihan",
+  "Materi", "Tanggal Latihan", "Latihan Bareng", "Link Foto Geotag", "Catatan Kit"
 ];
 
 const SYNC_SCHEDULE_HEADERS = [
-  "Slot_ID",
-  "Nama Cabang",
-  "Week",
-  "Hari & Tanggal Sesi",
-  "Jam Jadwal",
-  "Rombel / Komponen Kelas",
-  "Synced At"
+  "Slot_ID", "Nama Cabang", "Week", "Hari & Tanggal Sesi",
+  "Jam Jadwal", "Rombel / Komponen Kelas", "Synced At"
 ];
 
 /* ============================================================================
- * MENU & TRIGGERS (GOOGLE SHEETS)
+ * MENU & TRIGGERS
  * ============================================================================ */
 
 function onOpen() {
   try {
     SpreadsheetApp.getUi()
       .createMenu("CRC Holiday Ops")
-      .addItem("1. Setup / Repair Semua Tab", "setupAllSheets")
+      .addItem("1. Rapikan Layout & Sync Semua Data", "setupAllSheets")
       .addItem("2. Sync Jadwal & Master Coach Sekarang", "syncExternalData")
       .addItem("3. Refresh Coach Final di Class Data", "refreshClassAssignments")
       .addSeparator()
@@ -165,11 +169,9 @@ function onEdit(e) {
   try {
     if (!e || !e.range) return;
     const sheet = e.range.getSheet();
-    const name = sheet.getName();
-    if (name === CONFIG.COACH_DATA_SHEET_NAME) {
+    if (sheet.getName() === CONFIG.COACH_DATA_SHEET_NAME) {
       const col = e.range.getColumn();
-      // Kolom Validasi: 13 (B-D1), 17 (B-D2), 21 (E-D1), 25 (E-D2)
-      if (col === 13 || col === 17 || col === 21 || col === 25) {
+      if (col === 11 || col === 14 || col === 17 || col === 20) {
         refreshClassAssignments();
       }
     }
@@ -177,51 +179,52 @@ function onEdit(e) {
 }
 
 function installSyncTrigger() {
-  const existing = ScriptApp.getProjectTriggers();
-  existing.forEach(function (t) {
-    if (t.getHandlerFunction() === "syncExternalData") {
-      ScriptApp.deleteTrigger(t);
-    }
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === "syncExternalData") ScriptApp.deleteTrigger(t);
   });
-  ScriptApp.newTrigger("syncExternalData")
-    .timeBased()
-    .everyMinutes(15)
-    .create();
+  ScriptApp.newTrigger("syncExternalData").timeBased().everyMinutes(15).create();
 }
 
 /* ============================================================================
- * SETUP & EXTERNAL SYNC
+ * SETUP, MIGRATION & EXTERNAL SYNC
  * ============================================================================ */
 
 function setupAllSheets() {
   const ss = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
-  const coachSheet = getOrCreateSheet(ss, CONFIG.COACH_DATA_SHEET_NAME, COACH_DATA_HEADERS, "#144A8C");
-  const classSheet = getOrCreateClassDataSheet(ss);
-  ensureSheetHeaders(classSheet, CLASS_DATA_HEADERS, "#12673A");
-  getOrCreateSheet(ss, CONFIG.SYNC_SCHEDULE_SHEET, SYNC_SCHEDULE_HEADERS, "#334155");
-  getOrCreateSheet(ss, CONFIG.LOG_AVAILABILITY_SHEET, LOG_AVAILABILITY_HEADERS, "#334155");
-  getOrCreateSheet(ss, CONFIG.LOG_TRAINING_SHEET, LOG_TRAINING_HEADERS, "#334155");
 
-  applyCoachValidationDropdowns(coachSheet);
-  syncExternalData();
-  return { ok: true, message: "Semua tab berhasil disiapkan dan disinkronkan." };
+  const syncSheet = getOrCreateSupportSheet(ss, CONFIG.SYNC_SCHEDULE_SHEET, SYNC_SCHEDULE_HEADERS);
+  const availSheet = getOrCreateSupportSheet(ss, CONFIG.LOG_AVAILABILITY_SHEET, LOG_AVAILABILITY_HEADERS);
+  const trainSheet = getOrCreateSupportSheet(ss, CONFIG.LOG_TRAINING_SHEET, LOG_TRAINING_HEADERS);
+
+  const coachSheet = prepareCoachDataSheet(ss);
+  const classSheet = prepareClassDataSheet(ss);
+
+  const res = syncExternalData();
+  organizeWorkbookTabs(ss, [syncSheet, availSheet, trainSheet]);
+
+  return {
+    ok: true,
+    message: "Layout SSOT berhasil dirapikan dan disinkronkan.",
+    coachesSynced: res.coachesSynced,
+    slotsSynced: res.slotsSynced
+  };
 }
 
 function syncExternalData() {
   const ss = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
-  const coachSheet = getOrCreateSheet(ss, CONFIG.COACH_DATA_SHEET_NAME, COACH_DATA_HEADERS, "#144A8C");
-  const classSheet = getOrCreateClassDataSheet(ss);
-  ensureSheetHeaders(classSheet, CLASS_DATA_HEADERS, "#12673A");
-  const syncSheet = getOrCreateSheet(ss, CONFIG.SYNC_SCHEDULE_SHEET, SYNC_SCHEDULE_HEADERS, "#334155");
+  const coachSheet = prepareCoachDataSheet(ss);
+  const classSheet = prepareClassDataSheet(ss);
+  const syncSheet = getOrCreateSupportSheet(ss, CONFIG.SYNC_SCHEDULE_SHEET, SYNC_SCHEDULE_HEADERS);
 
   const masterCoaches = readMasterCoachesFromSSOT2();
-  mergeMasterCoachesIntoSheet(coachSheet, masterCoaches);
-  applyCoachValidationDropdowns(coachSheet);
+  rebuildOrMergeCoachData(coachSheet, masterCoaches);
+  formatCoachDataSheet(coachSheet);
 
   const scheduleSlots = readScheduleFromAllLead();
   writeSyncedSchedule(syncSheet, scheduleSlots);
-  mergeSlotsIntoClassData(classSheet, scheduleSlots);
+  rebuildOrMergeClassData(classSheet, scheduleSlots);
   refreshClassAssignments();
+  formatClassDataSheet(classSheet);
 
   return {
     ok: true,
@@ -229,6 +232,118 @@ function syncExternalData() {
     slotsSynced: scheduleSlots.length,
     syncedAt: nowWibStr()
   };
+}
+
+function prepareCoachDataSheet(ss) {
+  let sh = ss.getSheetByName(CONFIG.COACH_DATA_SHEET_NAME);
+  if (!sh) sh = ss.insertSheet(CONFIG.COACH_DATA_SHEET_NAME);
+  sh.setTabColor("#1E3A8A");
+
+  // Deteksi apakah baris 1 masih skema lama (1-baris header lama "Coach_ID") -> bersihkan data non-training lama atau migrasi
+  const r1First = sh.getLastRow() >= 1 ? String(sh.getRange(1, 1).getDisplayValue() || "").trim() : "";
+  if (r1First !== COACH_GROUP_ROW[0]) {
+    const preserved = extractExistingCoachProgress(sh, r1First === "Coach_ID");
+    if (sh.getFilter()) sh.getFilter().remove();
+    sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).clearDataValidations();
+    if (sh.getFilter()) sh.getFilter().remove();
+    sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).clearDataValidations();
+    sh.clear();
+    ensureGridDimensions(sh, Math.max(20, preserved.length + 5), COACH_DATA_HEADERS.length);
+    sh.getRange(1, 1, 1, COACH_DATA_HEADERS.length).setValues([COACH_GROUP_ROW]);
+    sh.getRange(2, 1, 1, COACH_DATA_HEADERS.length).setValues([COACH_DATA_HEADERS]);
+    if (preserved.length) {
+      sh.getRange(3, 1, preserved.length, COACH_DATA_HEADERS.length).setValues(preserved);
+    }
+  } else {
+    sh.getRange(1, 1, 2, COACH_DATA_HEADERS.length).clearDataValidations();
+    ensureGridDimensions(sh, Math.max(15, sh.getLastRow() + 2), COACH_DATA_HEADERS.length);
+    sh.getRange(1, 1, 1, COACH_DATA_HEADERS.length).setValues([COACH_GROUP_ROW]);
+    sh.getRange(2, 1, 1, COACH_DATA_HEADERS.length).setValues([COACH_DATA_HEADERS]);
+  }
+  return sh;
+}
+
+function extractExistingCoachProgress(sh, isLegacy28) {
+  if (sh.getLastRow() < 2) return [];
+  const startR = isLegacy28 ? 2 : 3;
+  if (sh.getLastRow() < startR) return [];
+  const width = Math.min(sh.getLastColumn(), isLegacy28 ? 28 : COACH_DATA_HEADERS.length);
+  const raw = sh.getRange(startR, 1, sh.getLastRow() - startR + 1, width).getValues();
+  const rows = [];
+  raw.forEach(function (r) {
+    const name = String(r[1] || "").trim();
+    const email = String(r[2] || "").trim();
+    if (!name || isDummyCoach(name, email, r[4])) return;
+    if (isLegacy28) {
+      const nr = new Array(COACH_DATA_HEADERS.length).fill("");
+      nr[0] = "CRC-" + String(rows.length + 1).padStart(3, "0");
+      nr[1] = name;
+      nr[2] = email;
+      nr[3] = r[3] || "";
+      nr[4] = r[4] || "";
+      nr[5] = r[5] || "";
+      nr[6] = r[6] || "";
+      nr[7] = [r[7], r[8]].filter(Boolean).join(" | ");
+      // Map 4 materi dari skema 28 kolom ke skema 23 kolom
+      [[9, 9], [13, 12], [17, 15], [21, 18]].forEach(function (pair) {
+        const oldIdx = pair[0];
+        const newIdx = pair[1] - 1;
+        const tgl = String(r[oldIdx] || "").trim();
+        const cab = String(r[oldIdx + 1] || "").trim();
+        const foto = String(r[oldIdx + 2] || "").trim();
+        const val = String(r[oldIdx + 3] || "").trim() || "Belum";
+        nr[newIdx] = [tgl, cab].filter(Boolean).join(" · ");
+        nr[newIdx + 1] = foto ? makePhotoFormula(foto) : "";
+        nr[newIdx + 2] = val;
+      });
+      nr[22] = r[25] || "";
+      rows.push(nr);
+    } else {
+      rows.push(r);
+    }
+  });
+  return rows;
+}
+
+function prepareClassDataSheet(ss) {
+  let sh = getOrCreateClassDataSheet(ss);
+  sh.setTabColor("#059669");
+
+  const r1First = sh.getLastRow() >= 1 ? String(sh.getRange(1, 1).getDisplayValue() || "").trim() : "";
+  if (r1First !== CLASS_GROUP_ROW[0]) {
+    // Simpan absensi valid (bukan baris [TEST] dan bukan baris slot mentah) jika ada
+    const validAttendances = [];
+    if (sh.getLastRow() >= 2) {
+      const w = Math.min(sh.getLastColumn(), 22);
+      const raw = sh.getRange(2, 1, sh.getLastRow() - 1, w).getDisplayValues();
+      raw.forEach(function (r) {
+        const joined = r.join(" ");
+        if (joined.indexOf("[TEST]") !== -1 || joined.indexOf("TEST-001") !== -1) return;
+        // Jika baris dari skema 22 kolom lama yang punya Timestamp Absen di col 11
+        if (w >= 20 && r[10] && r[14]) {
+          validAttendances.push(r);
+        }
+      });
+    }
+    if (sh.getFilter()) sh.getFilter().remove();
+    sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).clearDataValidations();
+    sh.clear();
+    ensureGridDimensions(sh, 65, CLASS_DATA_HEADERS.length);
+    sh.getRange(1, 1, 1, CLASS_DATA_HEADERS.length).setValues([CLASS_GROUP_ROW]);
+    sh.getRange(2, 1, 1, CLASS_DATA_HEADERS.length).setValues([CLASS_DATA_HEADERS]);
+  } else {
+    ensureGridDimensions(sh, Math.max(65, sh.getLastRow() + 2), CLASS_DATA_HEADERS.length);
+    sh.getRange(1, 1, 1, CLASS_DATA_HEADERS.length).setValues([CLASS_GROUP_ROW]);
+    sh.getRange(2, 1, 1, CLASS_DATA_HEADERS.length).setValues([CLASS_DATA_HEADERS]);
+  }
+  return sh;
+}
+
+function isDummyCoach(name, email, branch) {
+  const n = String(name || "").trim().toLowerCase();
+  const e = String(email || "").trim().toLowerCase();
+  const b = String(branch || "").trim().toLowerCase();
+  return n === "admin123" || e.indexOf("admin123") !== -1 || n.indexOf("[test]") !== -1 || b === "hq";
 }
 
 function readMasterCoachesFromSSOT2() {
@@ -265,11 +380,13 @@ function readMasterCoachesFromSSOT2() {
         const phone = colPhone !== -1 ? String(values[r][colPhone] || "").trim() : "";
         const b1 = colBranch1 !== -1 ? String(values[r][colBranch1] || "").trim() : "";
         const b2 = colBranch2 !== -1 ? String(values[r][colBranch2] || "").trim() : "";
-        const branch = [b1, b2].filter(Boolean).join(", ");
+        const branch = [b1, b2].filter(function (x) { return x && x.toLowerCase() !== "belum diisi"; }).join(", ");
+        if (isDummyCoach(name, email, branch)) continue;
+
         const key = (email || name).toLowerCase();
         if (seen[key]) continue;
         seen[key] = true;
-        out.push({ name: name, email: email, phone: phone, branch: branch });
+        out.push({ name: name, email: email, phone: phone, branch: branch || "-" });
       }
       if (out.length > 0) break;
     }
@@ -279,18 +396,33 @@ function readMasterCoachesFromSSOT2() {
   return out;
 }
 
-function mergeMasterCoachesIntoSheet(coachSheet, masterCoaches) {
-  if (!masterCoaches || !masterCoaches.length) return;
+function rebuildOrMergeCoachData(coachSheet, masterCoaches) {
+  const startR = CONFIG.DATA_START_ROW;
   const lastRow = coachSheet.getLastRow();
-  const existing = lastRow >= 2 ? coachSheet.getRange(2, 1, lastRow - 1, COACH_DATA_HEADERS.length).getValues() : [];
+
+  // Bersihkan baris dummy jika sempat ada
+  if (lastRow >= startR) {
+    const cur = coachSheet.getRange(startR, 1, lastRow - startR + 1, 5).getDisplayValues();
+    for (let i = cur.length - 1; i >= 0; i--) {
+      if (!cur[i][1] || isDummyCoach(cur[i][1], cur[i][2], cur[i][4])) {
+        coachSheet.deleteRow(startR + i);
+      }
+    }
+  }
+
+  const afterCleanLast = coachSheet.getLastRow();
+  const existing = afterCleanLast >= startR
+    ? coachSheet.getRange(startR, 1, afterCleanLast - startR + 1, COACH_DATA_HEADERS.length).getValues()
+    : [];
 
   const byEmail = {};
   const byName = {};
   existing.forEach(function (row, idx) {
+    const rNum = startR + idx;
     const e = String(row[2] || "").trim().toLowerCase();
     const n = String(row[1] || "").trim().toLowerCase();
-    if (e) byEmail[e] = idx + 2;
-    if (n) byName[n] = idx + 2;
+    if (e) byEmail[e] = rNum;
+    if (n) byName[n] = rNum;
   });
 
   masterCoaches.forEach(function (c) {
@@ -298,23 +430,47 @@ function mergeMasterCoachesIntoSheet(coachSheet, masterCoaches) {
     const nKey = c.name.toLowerCase();
     const rowIdx = (eKey && byEmail[eKey]) || byName[nKey];
     if (rowIdx) {
-      if (c.email && !coachSheet.getRange(rowIdx, 3).getValue()) coachSheet.getRange(rowIdx, 3).setValue(c.email);
+      if (c.email) coachSheet.getRange(rowIdx, 3).setValue(c.email);
       if (c.phone) coachSheet.getRange(rowIdx, 4).setValue(c.phone);
-      if (c.branch) coachSheet.getRange(rowIdx, 5).setValue(c.branch);
+      if (c.branch && c.branch !== "-") coachSheet.getRange(rowIdx, 5).setValue(c.branch);
+      ensureDefaultValidationValues(coachSheet, rowIdx);
+      applyCoachSummaryFormulas(coachSheet, rowIdx);
     } else {
-      const nextRow = coachSheet.getLastRow() + 1;
-      const coachId = "CRC-" + String(nextRow - 1).padStart(3, "0");
-      const newRow = new Array(COACH_DATA_HEADERS.length).fill("");
-      newRow[0] = coachId;
-      newRow[1] = c.name;
-      newRow[2] = c.email;
-      newRow[3] = c.phone;
-      newRow[4] = c.branch;
-      coachSheet.appendRow(newRow);
+      const nextRow = Math.max(startR, coachSheet.getLastRow() + 1);
+      ensureGridDimensions(coachSheet, nextRow + 2, COACH_DATA_HEADERS.length);
+      const nr = new Array(COACH_DATA_HEADERS.length).fill("");
+      nr[0] = "CRC-" + String(nextRow - startR + 1).padStart(3, "0");
+      nr[1] = c.name;
+      nr[2] = c.email;
+      nr[3] = c.phone || "-";
+      nr[4] = c.branch || "-";
+      nr[6] = 0;
+      nr[10] = "Belum";
+      nr[13] = "Belum";
+      nr[16] = "Belum";
+      nr[19] = "Belum";
+      coachSheet.getRange(nextRow, 1, 1, COACH_DATA_HEADERS.length).setValues([nr]);
       applyCoachSummaryFormulas(coachSheet, nextRow);
       if (eKey) byEmail[eKey] = nextRow;
       byName[nKey] = nextRow;
     }
+  });
+
+  // Rapikan ulang penomoran CRC-001..CRC-012
+  const finalLast = coachSheet.getLastRow();
+  if (finalLast >= startR) {
+    for (let r = startR; r <= finalLast; r++) {
+      coachSheet.getRange(r, 1).setValue("CRC-" + String(r - startR + 1).padStart(3, "0"));
+      ensureDefaultValidationValues(coachSheet, r);
+      applyCoachSummaryFormulas(coachSheet, r);
+    }
+  }
+}
+
+function ensureDefaultValidationValues(coachSheet, rowIdx) {
+  [11, 14, 17, 20].forEach(function (col) {
+    const v = String(coachSheet.getRange(rowIdx, col).getValue() || "").trim();
+    if (!v) coachSheet.getRange(rowIdx, col).setValue("Belum");
   });
 }
 
@@ -326,10 +482,7 @@ function readScheduleFromAllLead() {
     if (!sh) {
       const all = ext.getSheets();
       for (let i = 0; i < all.length; i++) {
-        if (all[i].getSheetId() === CONFIG.ALL_LEAD_SCHEDULE_GID) {
-          sh = all[i];
-          break;
-        }
+        if (all[i].getSheetId() === CONFIG.ALL_LEAD_SCHEDULE_GID) { sh = all[i]; break; }
       }
     }
     if (!sh || sh.getLastRow() < 2) return getFallbackHolidaySlots();
@@ -337,10 +490,6 @@ function readScheduleFromAllLead() {
     const values = sh.getDataRange().getDisplayValues();
     let currentWeek = "";
 
-    // Struktur asli Holiday Program Schedule:
-    // Blok per minggu diawali baris col[0] == "BRANCH" & col[1] == "WEEK 1\n(14-20 Desember)"
-    // Diikuti 2 baris subheader (Builder/Engineer, lalu Day 1 | Sesi | Day 2 | Sesi | Day 1 | Sesi | Day 2 | Sesi)
-    // Lalu baris cabang: col[0]=Branch, col[1..2]=Builder D1, col[3..4]=Builder D2, col[5..6]=Engineer D1, col[7..8]=Engineer D2
     for (let r = 0; r < values.length; r++) {
       const row = values[r];
       const c0 = String(row[0] || "").trim();
@@ -348,7 +497,7 @@ function readScheduleFromAllLead() {
       const c0Lower = c0.toLowerCase();
 
       if (c0Lower === "branch" || c0Lower === "cabang") {
-        currentWeek = c1.replace(/\s+/g, " ").trim() || "Week";
+        currentWeek = formatWeekLabel(c1);
         continue;
       }
       if (!currentWeek || !c0) continue;
@@ -364,11 +513,11 @@ function readScheduleFromAllLead() {
       pairs.forEach(function (p) {
         if (!p.dayDate && !p.time) return;
         slots.push({
-          slotId: makeSlotId(c0, currentWeek, p.materi),
+          slotId: makeCleanSlotCode(c0, currentWeek, p.materi),
           branch: c0,
           week: currentWeek,
           dayDate: p.dayDate || "-",
-          time: p.time || "Jam belum diatur",
+          time: p.time || "Belum diatur",
           materi: p.materi
         });
       });
@@ -379,23 +528,57 @@ function readScheduleFromAllLead() {
   return slots.length ? deduplicateSlots(slots) : getFallbackHolidaySlots();
 }
 
+function formatWeekLabel(raw) {
+  const clean = String(raw || "").replace(/\s+/g, " ").trim();
+  const m = clean.match(/week\s*(\d+)\s*\(([^)]+)\)/i);
+  if (m) {
+    const range = m[2].replace(/desember/ig, "Des").trim();
+    return "Week " + m[1] + " (" + range + ")";
+  }
+  return clean || "Week 1";
+}
+
+function getBranchShortCode(branchName) {
+  const s = String(branchName || "").toLowerCase();
+  if (s.indexOf("bintaro") !== -1) return "BIN";
+  if (s.indexOf("taman anggrek") !== -1) return "MTA";
+  if (s.indexOf("bekasi") !== -1) return "BKS";
+  if (s.indexOf("karawang") !== -1) return "KRW";
+  if (s.indexOf("kelapa gading") !== -1) return "KGD";
+  if (s.indexOf("bogor") !== -1) return "BGR";
+  if (s.indexOf("buahbatu") !== -1 || s.indexOf("bandung") !== -1) return "BDG";
+  const letters = branchName.replace(/[^A-Za-z]/g, "").toUpperCase();
+  return (letters.slice(0, 3) || "CAB");
+}
+
+function makeCleanSlotCode(branch, weekLabel, materi) {
+  const bCode = getBranchShortCode(branch);
+  const wMatch = String(weekLabel || "").match(/(\d+)/);
+  const wCode = "W" + (wMatch ? wMatch[1] : "1");
+  const mNorm = normalizeMateri(materi);
+  const mCode = mNorm === "Builder Day 1" ? "BD1"
+    : (mNorm === "Builder Day 2" ? "BD2"
+      : (mNorm === "Engineer Day 1" ? "ED1" : "ED2"));
+  return ["HP", wCode, bCode, mCode].join("-");
+}
+
 function getFallbackHolidaySlots() {
   const branches = [
-    { name: "Bintaro", days: ["Senin", "Rabu"], b: "09.00-11.30", e: "12.00-14.30" },
-    { name: "Taman Anggrek", days: ["Senin", "Rabu"], b: "10.00-12.30", e: "13.30-16.00" },
-    { name: "Summarecon Bekasi", days: ["Senin", "Selasa"], b: "09.30-12.00", e: "13.00-15.30" },
-    { name: "Resinda Karawang", days: ["Senin", "Rabu"], b: "10.00-12.30", e: "13.00-15.30" },
-    { name: "Kelapa Gading", days: ["Senin", "Selasa"], w1Days: ["Kamis", "Jumat"], b: "09.00-11.30", e: "14.00-16.30" }
+    { name: "Tangerang Selatan - Bintaro Plus", days: ["Senin", "Rabu"], b: "09.00 - 11.30", e: "12.00 - 14.30" },
+    { name: "Jakarta Barat - Taman Anggrek Mall", days: ["Senin", "Rabu"], b: "10.00 - 12.30", e: "13.30 - 16.00" },
+    { name: "Bekasi - Summarecon Plus", days: ["Senin", "Selasa"], b: "09.30 - 12.00", e: "13.00 - 15.30" },
+    { name: "Karawang - Resinda Park Mall", days: ["Senin", "Rabu"], b: "10.00 - 12.30", e: "13.00 - 15.30" },
+    { name: "Jakarta Utara - Kelapa Gading Plus", days: ["Senin", "Selasa"], w1Days: ["Kamis", "Jumat"], b: "09.00 - 11.30", e: "14.00 - 16.30" }
   ];
   const weeks = ["Week 1 (14-20 Des)", "Week 2 (21-27 Des)", "Week 3 (28-31 Des)"];
   const out = [];
   branches.forEach(function (br) {
     weeks.forEach(function (wk, wIdx) {
       const days = (wIdx === 0 && br.w1Days) ? br.w1Days : br.days;
-      out.push({ slotId: makeSlotId(br.name, wk, "Builder Day 1"), branch: br.name, week: wk, dayDate: days[0], time: br.b, materi: "Builder Day 1" });
-      out.push({ slotId: makeSlotId(br.name, wk, "Builder Day 2"), branch: br.name, week: wk, dayDate: days[1], time: br.b, materi: "Builder Day 2" });
-      out.push({ slotId: makeSlotId(br.name, wk, "Engineer Day 1"), branch: br.name, week: wk, dayDate: days[0], time: br.e, materi: "Engineer Day 1" });
-      out.push({ slotId: makeSlotId(br.name, wk, "Engineer Day 2"), branch: br.name, week: wk, dayDate: days[1], time: br.e, materi: "Engineer Day 2" });
+      out.push({ slotId: makeCleanSlotCode(br.name, wk, "Builder Day 1"), branch: br.name, week: wk, dayDate: days[0], time: br.b, materi: "Builder Day 1" });
+      out.push({ slotId: makeCleanSlotCode(br.name, wk, "Builder Day 2"), branch: br.name, week: wk, dayDate: days[1], time: br.b, materi: "Builder Day 2" });
+      out.push({ slotId: makeCleanSlotCode(br.name, wk, "Engineer Day 1"), branch: br.name, week: wk, dayDate: days[0], time: br.e, materi: "Engineer Day 1" });
+      out.push({ slotId: makeCleanSlotCode(br.name, wk, "Engineer Day 2"), branch: br.name, week: wk, dayDate: days[1], time: br.e, materi: "Engineer Day 2" });
     });
   });
   return out;
@@ -404,7 +587,6 @@ function getFallbackHolidaySlots() {
 function writeSyncedSchedule(syncSheet, slots) {
   syncSheet.clearContents();
   syncSheet.appendRow(SYNC_SCHEDULE_HEADERS);
-  styleHeaderRow(syncSheet, SYNC_SCHEDULE_HEADERS.length, "#334155");
   if (!slots.length) return;
   const ts = nowWibStr();
   const rows = slots.map(function (s) {
@@ -413,46 +595,51 @@ function writeSyncedSchedule(syncSheet, slots) {
   syncSheet.getRange(2, 1, rows.length, SYNC_SCHEDULE_HEADERS.length).setValues(rows);
 }
 
-function mergeSlotsIntoClassData(classSheet, slots) {
+function rebuildOrMergeClassData(classSheet, slots) {
   if (!slots.length) return;
+  const startR = CONFIG.DATA_START_ROW;
   const validIds = {};
   slots.forEach(function (s) { validIds[s.slotId] = true; });
 
-  // Hapus baris slot usang yang belum memiliki data absensi (kolom 11 kosong)
-  const lastRowBefore = classSheet.getLastRow();
-  if (lastRowBefore >= 2) {
-    const existingAll = classSheet.getRange(2, 1, lastRowBefore - 1, 11).getDisplayValues();
+  const lastBefore = classSheet.getLastRow();
+  if (lastBefore >= startR) {
+    const existingAll = classSheet.getRange(startR, 1, lastBefore - startR + 1, 14).getDisplayValues();
     for (let i = existingAll.length - 1; i >= 0; i--) {
       const sid = String(existingAll[i][0] || "").trim();
-      const hasAbsen = Boolean(String(existingAll[i][10] || "").trim());
+      const hasAbsen = Boolean(String(existingAll[i][11] || "").trim() && String(existingAll[i][13] || "").trim());
       if (!hasAbsen && !validIds[sid]) {
-        classSheet.deleteRow(i + 2);
+        classSheet.deleteRow(startR + i);
       }
     }
   }
 
   const lastRow = classSheet.getLastRow();
-  const existing = lastRow >= 2 ? classSheet.getRange(2, 1, lastRow - 1, 6).getDisplayValues() : [];
+  const existing = lastRow >= startR ? classSheet.getRange(startR, 1, lastRow - startR + 1, 6).getDisplayValues() : [];
   const rowBySlot = {};
   existing.forEach(function (row, idx) {
     const sid = String(row[0] || "").trim();
-    if (sid) rowBySlot[sid] = idx + 2;
+    if (sid) rowBySlot[sid] = startR + idx;
   });
+
+  ensureGridDimensions(classSheet, startR + slots.length + 4, CLASS_DATA_HEADERS.length);
 
   slots.forEach(function (s) {
     const r = rowBySlot[s.slotId];
     if (r) {
       classSheet.getRange(r, 2, 1, 5).setValues([[s.branch, s.week, s.dayDate, s.time, s.materi]]);
     } else {
-      const newRow = new Array(CLASS_DATA_HEADERS.length).fill("");
-      newRow[0] = s.slotId;
-      newRow[1] = s.branch;
-      newRow[2] = s.week;
-      newRow[3] = s.dayDate;
-      newRow[4] = s.time;
-      newRow[5] = s.materi;
-      classSheet.appendRow(newRow);
-      rowBySlot[s.slotId] = classSheet.getLastRow();
+      const nextR = Math.max(startR, classSheet.getLastRow() + 1);
+      ensureGridDimensions(classSheet, nextR + 1, CLASS_DATA_HEADERS.length);
+      const nr = new Array(CLASS_DATA_HEADERS.length).fill("");
+      nr[0] = s.slotId;
+      nr[1] = s.branch;
+      nr[2] = s.week;
+      nr[3] = s.dayDate;
+      nr[4] = s.time;
+      nr[5] = s.materi;
+      nr[10] = "Belum Absen";
+      classSheet.getRange(nextR, 1, 1, CLASS_DATA_HEADERS.length).setValues([nr]);
+      rowBySlot[s.slotId] = nextR;
     }
   });
 }
@@ -462,17 +649,19 @@ function refreshClassAssignments() {
   const coachSheet = ss.getSheetByName(CONFIG.COACH_DATA_SHEET_NAME);
   const classSheet = getOrCreateClassDataSheet(ss);
   const availSheet = ss.getSheetByName(CONFIG.LOG_AVAILABILITY_SHEET);
-  if (!coachSheet || !classSheet || classSheet.getLastRow() < 2) return;
+  const startR = CONFIG.DATA_START_ROW;
+  if (!coachSheet || !classSheet || classSheet.getLastRow() < startR) return;
 
-  // Map status validasi & nomor HP per coach
   const coachInfo = buildCoachIndex(coachSheet);
 
-  // Kumpulkan daftar pendaftar per Slot_ID dari _Log_Availability
   const applicantsBySlot = {};
   if (availSheet && availSheet.getLastRow() >= 2) {
     const aRows = availSheet.getRange(2, 1, availSheet.getLastRow() - 1, LOG_AVAILABILITY_HEADERS.length).getDisplayValues();
     aRows.forEach(function (r) {
-      const slotId = String(r[5] || "").trim();
+      let slotId = String(r[5] || "").trim();
+      if (slotId.indexOf("HP-") !== 0 && r[4] && r[6] && r[9]) {
+        slotId = makeCleanSlotCode(r[4], r[6], r[9]);
+      }
       const nama = String(r[1] || "").trim();
       const email = String(r[2] || "").trim().toLowerCase();
       if (!slotId || !nama) return;
@@ -480,21 +669,21 @@ function refreshClassAssignments() {
       const exists = applicantsBySlot[slotId].some(function (x) {
         return (email && x.email === email) || x.nama.toLowerCase() === nama.toLowerCase();
       });
-      if (!exists) {
-        applicantsBySlot[slotId].push({ nama: nama, email: email });
-      }
+      if (!exists) applicantsBySlot[slotId].push({ nama: nama, email: email });
     });
   }
 
-  const lastClassRow = classSheet.getLastRow();
-  const classRows = classSheet.getRange(2, 1, lastClassRow - 1, 10).getValues();
+  const numRows = classSheet.getLastRow() - startR + 1;
+  const classRows = classSheet.getRange(startR, 1, numRows, 11).getValues();
   const updates = [];
+  const statusUpdates = [];
 
   for (let i = 0; i < classRows.length; i++) {
     const row = classRows[i];
     const slotId = String(row[0] || "").trim();
     const materi = normalizeMateri(row[5]);
     const currentFinal = String(row[8] || "").trim();
+    const curKehadiran = String(row[10] || "").trim();
     const applicants = applicantsBySlot[slotId] || [];
 
     const draftNames = applicants.map(function (a) { return a.nama; });
@@ -516,16 +705,220 @@ function refreshClassAssignments() {
     }
 
     updates.push([
-      draftNames.join(", "),
-      validNames.join(", "),
-      finalName,
-      finalPhone
+      draftNames.join(", ") || "-",
+      validNames.join(", ") || "-",
+      finalName || "",
+      finalPhone || ""
     ]);
+    statusUpdates.push([curKehadiran || "Belum Absen"]);
   }
 
   if (updates.length) {
-    classSheet.getRange(2, 7, updates.length, 4).setValues(updates);
+    classSheet.getRange(startR, 7, updates.length, 4).setValues(updates);
+    classSheet.getRange(startR, 11, statusUpdates.length, 1).setValues(statusUpdates);
   }
+}
+
+/* ============================================================================
+ * VISUAL STYLING ENGINE (SSOT STANDARD)
+ * ============================================================================ */
+
+function formatCoachDataSheet(sh) {
+  const cols = COACH_DATA_HEADERS.length;
+  const startR = CONFIG.DATA_START_ROW;
+  const lastR = Math.max(startR, sh.getLastRow());
+  const dataCount = Math.max(1, lastR - startR + 1);
+
+  trimExcessGrid(sh, lastR + 3, cols);
+
+  // Unmerge & merge ulang Row 1 group banners
+  sh.getRange(1, 1, 1, cols).breakApart();
+  const groups = [
+    { a1: "A1:E1", h1: "#1E3A8A", h2: "#172554" },
+    { a1: "F1:H1", h1: "#0369A1", h2: "#0C4A6E" },
+    { a1: "I1:N1", h1: "#0F766E", h2: "#115E59" },
+    { a1: "O1:T1", h1: "#4338CA", h2: "#312E81" },
+    { a1: "U1:W1", h1: "#047857", h2: "#064E3B" }
+  ];
+  groups.forEach(function (g) {
+    const r1 = sh.getRange(g.a1);
+    r1.merge();
+    r1.setBackground(g.h1).setFontColor("#FFFFFF").setFontFamily("Arial").setFontSize(10).setFontWeight("bold")
+      .setHorizontalAlignment("center").setVerticalAlignment("middle");
+    const r2 = sh.getRange(2, r1.getColumn(), 1, r1.getNumColumns());
+    r2.setBackground(g.h2).setFontColor("#FFFFFF").setFontFamily("Arial").setFontSize(9.5).setFontWeight("bold")
+      .setHorizontalAlignment("center").setVerticalAlignment("middle").setWrap(true);
+  });
+
+  sh.setRowHeight(1, 32);
+  sh.setRowHeight(2, 34);
+  sh.setFrozenRows(2);
+  sh.setFrozenColumns(2);
+
+  COACH_COL_WIDTHS.forEach(function (px, i) { sh.setColumnWidth(i + 1, px); });
+
+  // Format data rows (hanya pada baris aktif, TIDAK sampai 1000 baris kosong!)
+  const body = sh.getRange(startR, 1, dataCount, cols);
+  body.setFontFamily("Arial").setFontSize(9.5).setFontColor("#0F172A").setVerticalAlignment("middle").setWrap(true);
+  for (let r = startR; r <= lastR; r++) {
+    sh.setRowHeight(r, 32);
+    const zebra = (r - startR) % 2 === 1 ? "#F8FAFC" : "#FFFFFF";
+    sh.getRange(r, 1, 1, cols).setBackground(zebra);
+  }
+
+  // Alignment & penekanan kolom kunci
+  sh.getRange(startR, 1, dataCount, 1).setHorizontalAlignment("center").setFontWeight("bold").setFontColor("#1E3A8A");
+  sh.getRange(startR, 2, dataCount, 1).setFontWeight("bold");
+  sh.getRange(startR, 4, dataCount, 1).setHorizontalAlignment("center");
+  sh.getRange(startR, 7, dataCount, 1).setHorizontalAlignment("center").setFontWeight("bold");
+  [10, 11, 13, 14, 16, 17, 19, 20, 21, 22].forEach(function (c) {
+    sh.getRange(startR, c, dataCount, 1).setHorizontalAlignment("center");
+  });
+  sh.getRange(startR, 21, dataCount, 2).setFontWeight("bold");
+
+  // Bersihkan data validation di baris bawah yang kosong, pasang HANYA di baris coach aktif
+  sh.getRange(startR, 1, sh.getMaxRows() - startR + 1, cols).clearDataValidations();
+  const valRule = SpreadsheetApp.newDataValidation()
+    .requireValueInList(["Belum", "Menunggu", "Oke", "Revisi"], true)
+    .setAllowInvalid(false)
+    .build();
+  [11, 14, 17, 20].forEach(function (c) {
+    sh.getRange(startR, c, dataCount, 1).setDataValidation(valRule);
+  });
+
+  // Conditional formatting warna badge status
+  const statusRanges = [
+    sh.getRange(startR, 11, dataCount, 1),
+    sh.getRange(startR, 14, dataCount, 1),
+    sh.getRange(startR, 17, dataCount, 1),
+    sh.getRange(startR, 20, dataCount, 1),
+    sh.getRange(startR, 22, dataCount, 1)
+  ];
+  const cfRules = [
+    SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo("Oke").setBackground("#DCFCE7").setFontColor("#166534").setBold(true).setRanges(statusRanges).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo("Siap Semua").setBackground("#DCFCE7").setFontColor("#166534").setBold(true).setRanges(statusRanges).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo("Menunggu").setBackground("#FEF3C7").setFontColor("#92400E").setBold(true).setRanges(statusRanges).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo("Parsial").setBackground("#FEF3C7").setFontColor("#92400E").setBold(true).setRanges(statusRanges).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo("Revisi").setBackground("#FEE2E2").setFontColor("#991B1B").setBold(true).setRanges(statusRanges).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo("Belum").setBackground("#F1F5F9").setFontColor("#64748B").setRanges(statusRanges).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo("Belum Siap").setBackground("#F1F5F9").setFontColor("#64748B").setRanges(statusRanges).build()
+  ];
+  sh.setConditionalFormatRules(cfRules);
+
+  sh.getRange(1, 1, lastR, cols).setBorder(true, true, true, true, true, true, "#CBD5E1", SpreadsheetApp.BorderStyle.SOLID);
+  ensureBasicFilterOnRow2(sh, cols, lastR);
+}
+
+function formatClassDataSheet(sh) {
+  const cols = CLASS_DATA_HEADERS.length;
+  const startR = CONFIG.DATA_START_ROW;
+  const lastR = Math.max(startR, sh.getLastRow());
+  const dataCount = Math.max(1, lastR - startR + 1);
+
+  trimExcessGrid(sh, lastR + 4, cols);
+
+  sh.getRange(1, 1, 1, cols).breakApart();
+  const groups = [
+    { a1: "A1:F1", h1: "#1E3A8A", h2: "#172554" },
+    { a1: "G1:J1", h1: "#047857", h2: "#064E3B" },
+    { a1: "K1:T1", h1: "#B45309", h2: "#78350F" }
+  ];
+  groups.forEach(function (g) {
+    const r1 = sh.getRange(g.a1);
+    r1.merge();
+    r1.setBackground(g.h1).setFontColor("#FFFFFF").setFontFamily("Arial").setFontSize(10).setFontWeight("bold")
+      .setHorizontalAlignment("center").setVerticalAlignment("middle");
+    const r2 = sh.getRange(2, r1.getColumn(), 1, r1.getNumColumns());
+    r2.setBackground(g.h2).setFontColor("#FFFFFF").setFontFamily("Arial").setFontSize(9.5).setFontWeight("bold")
+      .setHorizontalAlignment("center").setVerticalAlignment("middle").setWrap(true);
+  });
+
+  sh.setRowHeight(1, 32);
+  sh.setRowHeight(2, 34);
+  sh.setFrozenRows(2);
+  sh.setFrozenColumns(3);
+
+  CLASS_COL_WIDTHS.forEach(function (px, i) { sh.setColumnWidth(i + 1, px); });
+
+  const body = sh.getRange(startR, 1, dataCount, cols);
+  body.setFontFamily("Arial").setFontSize(9.5).setFontColor("#0F172A").setVerticalAlignment("middle").setWrap(true);
+  for (let r = startR; r <= lastR; r++) {
+    sh.setRowHeight(r, 30);
+    const zebra = (r - startR) % 2 === 1 ? "#F8FAFC" : "#FFFFFF";
+    sh.getRange(r, 1, 1, cols).setBackground(zebra);
+    // Highlight lembut di kolom Coach Final & No HP Coach Final agar cabang langsung fokus ke situ
+    sh.getRange(r, 9, 1, 2).setBackground("#ECFDF5");
+  }
+
+  sh.getRange(startR, 1, dataCount, 1).setHorizontalAlignment("center").setFontWeight("bold").setFontColor("#1E3A8A");
+  sh.getRange(startR, 2, dataCount, 1).setFontWeight("bold");
+  [3, 5, 6, 10, 11, 12, 13, 16, 17, 18, 20].forEach(function (c) {
+    sh.getRange(startR, c, dataCount, 1).setHorizontalAlignment("center");
+  });
+  sh.getRange(startR, 6, dataCount, 1).setFontWeight("bold");
+  sh.getRange(startR, 9, dataCount, 2).setFontWeight("bold").setFontColor("#065F46");
+  sh.getRange(startR, 11, dataCount, 1).setFontWeight("bold");
+
+  const komponenRange = [sh.getRange(startR, 6, dataCount, 1)];
+  const absenStatusRange = [sh.getRange(startR, 11, dataCount, 1), sh.getRange(startR, 18, dataCount, 1)];
+  const cfRules = [
+    SpreadsheetApp.newConditionalFormatRule().whenTextContains("Builder").setBackground("#EFF6FF").setFontColor("#1D4ED8").setBold(true).setRanges(komponenRange).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenTextContains("Engineer").setBackground("#F5F3FF").setFontColor("#5B21B6").setBold(true).setRanges(komponenRange).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo("Sesuai").setBackground("#DCFCE7").setFontColor("#166534").setBold(true).setRanges(absenStatusRange).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo("Oke").setBackground("#DCFCE7").setFontColor("#166534").setBold(true).setRanges(absenStatusRange).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo("Beda Jadwal").setBackground("#FEF3C7").setFontColor("#92400E").setBold(true).setRanges(absenStatusRange).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo("Tambahan").setBackground("#E0F2FE").setFontColor("#0369A1").setBold(true).setRanges(absenStatusRange).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo("Belum Absen").setBackground("#F1F5F9").setFontColor("#64748B").setRanges(absenStatusRange).build()
+  ];
+  sh.setConditionalFormatRules(cfRules);
+
+  sh.getRange(1, 1, lastR, cols).setBorder(true, true, true, true, true, true, "#CBD5E1", SpreadsheetApp.BorderStyle.SOLID);
+  ensureBasicFilterOnRow2(sh, cols, lastR);
+}
+
+function organizeWorkbookTabs(ss, hiddenSheets) {
+  // Urutkan tab utama di depan: Read Me! -> [Dec-26] - Materials -> [Dec-26] - Coach Data -> [Dec-26] - Class Data
+  const preferredOrder = [
+    "Read Me!",
+    "[Dec-26] - Materials",
+    CONFIG.COACH_DATA_SHEET_NAME,
+    CONFIG.CLASS_DATA_SHEET_NAME,
+    CONFIG.SYNC_SCHEDULE_SHEET,
+    CONFIG.LOG_AVAILABILITY_SHEET,
+    CONFIG.LOG_TRAINING_SHEET
+  ];
+  let pos = 1;
+  preferredOrder.forEach(function (name) {
+    const sh = ss.getSheetByName(name);
+    if (sh) {
+      ss.setActiveSheet(sh);
+      ss.moveActiveSheet(pos++);
+    }
+  });
+  hiddenSheets.forEach(function (sh) {
+    if (sh && !sh.isSheetHidden()) sh.hideSheet();
+  });
+}
+
+function trimExcessGrid(sh, keepRows, keepCols) {
+  const maxR = sh.getMaxRows();
+  if (maxR > keepRows) {
+    sh.deleteRows(keepRows + 1, maxR - keepRows);
+  } else if (maxR < keepRows) {
+    sh.insertRowsAfter(maxR, keepRows - maxR);
+  }
+  const maxC = sh.getMaxColumns();
+  if (maxC > keepCols) {
+    sh.deleteColumns(keepCols + 1, maxC - keepCols);
+  } else if (maxC < keepCols) {
+    sh.insertColumnsAfter(maxC, keepCols - maxC);
+  }
+}
+
+function ensureBasicFilterOnRow2(sh, cols, lastR) {
+  const existing = sh.getFilter();
+  if (existing) existing.remove();
+  sh.getRange(2, 1, Math.max(2, lastR - 1), cols).createFilter();
 }
 
 /* ============================================================================
@@ -533,9 +926,7 @@ function refreshClassAssignments() {
  * ============================================================================ */
 
 function jsonResponse(obj) {
-  return ContentService
-    .createTextOutput(JSON.stringify(obj))
-    .setMimeType(ContentService.MimeType.JSON);
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
 function doGet(e) {
@@ -543,50 +934,39 @@ function doGet(e) {
     const action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action).trim() : "bootstrap";
     const ss = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
 
-    if (action === "setup") {
-      return jsonResponse(setupAllSheets());
-    }
-    if (action === "sync") {
-      return jsonResponse(syncExternalData());
-    }
+    if (action === "setup") return jsonResponse(setupAllSheets());
+    if (action === "sync") return jsonResponse(syncExternalData());
 
     if (action === "coachStatus") {
       const email = String((e.parameter && e.parameter.email) || "").trim().toLowerCase();
       const name = String((e.parameter && e.parameter.name) || "").trim().toLowerCase();
-      return jsonResponse({
-        ok: true,
-        status: getSingleCoachStatus(ss, email, name)
-      });
+      return jsonResponse({ ok: true, status: getSingleCoachStatus(ss, email, name) });
     }
 
-    // Default: bootstrap payload untuk Form 1, Form 2, Form 3
     const coachSheet = ss.getSheetByName(CONFIG.COACH_DATA_SHEET_NAME);
     const syncSheet = ss.getSheetByName(CONFIG.SYNC_SCHEDULE_SHEET);
     const classSheet = getOrCreateClassDataSheet(ss);
+    const startR = CONFIG.DATA_START_ROW;
 
     let slots = [];
     if (syncSheet && syncSheet.getLastRow() >= 2) {
       const sVals = syncSheet.getRange(2, 1, syncSheet.getLastRow() - 1, 6).getDisplayValues();
       slots = sVals.filter(function (r) { return r[0] && r[1]; }).map(function (r) {
-        return {
-          slotId: r[0],
-          branch: r[1],
-          week: r[2],
-          dayDate: r[3],
-          time: r[4],
-          materi: r[5]
-        };
+        return { slotId: r[0], branch: r[1], week: r[2], dayDate: r[3], time: r[4], materi: r[5] };
       });
     }
     if (!slots.length) slots = getFallbackHolidaySlots();
 
-    // Tambah info pendaftar per slot agar coach bisa melihat siapa saja yang sudah daftar di sesi itu
     const draftMap = {};
-    if (classSheet && classSheet.getLastRow() >= 2) {
-      const cVals = classSheet.getRange(2, 1, classSheet.getLastRow() - 1, 9).getDisplayValues();
+    if (classSheet && classSheet.getLastRow() >= startR) {
+      const cVals = classSheet.getRange(startR, 1, classSheet.getLastRow() - startR + 1, 9).getDisplayValues();
       cVals.forEach(function (r) {
         if (r[0]) {
-          draftMap[r[0]] = { draft: r[6] || "", valid: r[7] || "", finalCoach: r[8] || "" };
+          draftMap[r[0]] = {
+            draft: r[6] === "-" ? "" : (r[6] || ""),
+            valid: r[7] === "-" ? "" : (r[7] || ""),
+            finalCoach: r[8] || ""
+          };
         }
       });
     }
@@ -602,11 +982,11 @@ function doGet(e) {
     const branches = Object.keys(branchSet);
 
     const coaches = [];
-    if (coachSheet && coachSheet.getLastRow() >= 2) {
-      const vals = coachSheet.getRange(2, 1, coachSheet.getLastRow() - 1, 5).getDisplayValues();
+    if (coachSheet && coachSheet.getLastRow() >= startR) {
+      const vals = coachSheet.getRange(startR, 1, coachSheet.getLastRow() - startR + 1, 5).getDisplayValues();
       vals.forEach(function (r) {
-        if (r[1]) {
-          coaches.push({ id: r[0], name: r[1], email: r[2], phone: r[3], branch: r[4] });
+        if (r[1] && !isDummyCoach(r[1], r[2], r[4])) {
+          coaches.push({ id: r[0], name: r[1], email: r[2], phone: r[3] === "-" ? "" : r[3], branch: r[4] });
         }
       });
     }
@@ -637,30 +1017,22 @@ function doPost(e) {
     if (!e || !e.postData || !e.postData.contents) {
       return jsonResponse({ ok: false, message: "Payload kosong." });
     }
-
     const body = JSON.parse(e.postData.contents);
     const action = String(body.action || "submitAbsen").trim();
     const ss = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
 
-    if (action === "submitAvailability") {
-      return jsonResponse(handleSubmitAvailability(ss, body));
-    }
-    if (action === "submitTraining") {
-      return jsonResponse(handleSubmitTraining(ss, body));
-    }
+    if (action === "submitAvailability") return jsonResponse(handleSubmitAvailability(ss, body));
+    if (action === "submitTraining") return jsonResponse(handleSubmitTraining(ss, body));
     return jsonResponse(handleSubmitAbsen(ss, body));
   } catch (err) {
-    return jsonResponse({
-      ok: false,
-      message: "Server error: " + (err && err.message ? err.message : String(err))
-    });
+    return jsonResponse({ ok: false, message: "Server error: " + (err && err.message ? err.message : String(err)) });
   } finally {
     try { lock.releaseLock(); } catch (_) {}
   }
 }
 
 /* ============================================================================
- * FORM 1: KETERSEDIAAN MENGAJAR (DRAFT SESI)
+ * FORM 1, FORM 2, FORM 3 HANDLERS
  * ============================================================================ */
 
 function handleSubmitAvailability(ss, body) {
@@ -670,73 +1042,56 @@ function handleSubmitAvailability(ss, body) {
   const slots = Array.isArray(body.selectedSlots) ? body.selectedSlots : [];
   const catatan = String(body.catatan || "").trim();
 
-  if (!nama || !email) {
-    return { ok: false, message: "Nama lengkap dan email coach wajib diisi." };
-  }
-  if (!slots.length) {
-    return { ok: false, message: "Pilih minimal 1 sesi Holiday Program yang bersedia kamu pegang." };
-  }
+  if (!nama || !email) return { ok: false, message: "Nama lengkap dan email coach wajib diisi." };
+  if (!slots.length) return { ok: false, message: "Pilih minimal 1 sesi Holiday Program." };
 
-  const coachSheet = getOrCreateSheet(ss, CONFIG.COACH_DATA_SHEET_NAME, COACH_DATA_HEADERS, "#144A8C");
-  const availSheet = getOrCreateSheet(ss, CONFIG.LOG_AVAILABILITY_SHEET, LOG_AVAILABILITY_HEADERS, "#334155");
+  const coachSheet = prepareCoachDataSheet(ss);
+  const availSheet = getOrCreateSupportSheet(ss, CONFIG.LOG_AVAILABILITY_SHEET, LOG_AVAILABILITY_HEADERS);
   const ts = nowWibStr();
 
-  // Pastikan baris coach ada di [Dec-26] - Coach Data
   const rowIdx = findOrCreateCoachRow(coachSheet, nama, email, phone, slots[0].branch || "");
 
-  // Catat ke _Log_Availability (cegah duplikat persis email + slotId)
   const existingKeys = {};
   if (availSheet.getLastRow() >= 2) {
     const existing = availSheet.getRange(2, 2, availSheet.getLastRow() - 1, 5).getDisplayValues();
     existing.forEach(function (r) {
-      const k = (String(r[1] || r[0]).trim().toLowerCase()) + "::" + String(r[4] || "").trim();
+      const k = String(r[1] || r[0]).trim().toLowerCase() + "::" + String(r[4] || "").trim();
       existingKeys[k] = true;
     });
   }
 
   const branchesPicked = {};
-  const draftLabels = [];
+  const draftCodes = [];
   slots.forEach(function (s) {
-    if (s.branch) branchesPicked[s.branch] = true;
-    draftLabels.push(s.branch + " | " + s.week + " | " + s.materi);
-    const key = email.toLowerCase() + "::" + s.slotId;
+    const code = (s.slotId && s.slotId.indexOf("HP-") === 0) ? s.slotId : makeCleanSlotCode(s.branch, s.week, s.materi);
+    if (s.branch) branchesPicked[getBranchShortCode(s.branch) + " (" + s.branch.split("-").pop().trim() + ")"] = true;
+    draftCodes.push(code);
+    const key = email.toLowerCase() + "::" + code;
     if (!existingKeys[key]) {
-      availSheet.appendRow([
-        ts, nama, email, phone, s.branch || "", s.slotId || "",
-        s.week || "", s.dayDate || "", s.time || "", s.materi || "", catatan
-      ]);
+      availSheet.appendRow([ts, nama, email, phone, s.branch || "", code, s.week || "", s.dayDate || "", s.time || "", s.materi || "", catatan]);
       existingKeys[key] = true;
     }
   });
 
-  // Update ringkasan ketersediaan di [Dec-26] - Coach Data (kolom 6-9)
   const prevBranches = String(coachSheet.getRange(rowIdx, 6).getValue() || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean);
   prevBranches.forEach(function (b) { branchesPicked[b] = true; });
-  const prevDraft = String(coachSheet.getRange(rowIdx, 8).getValue() || "").split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
-  draftLabels.forEach(function (l) {
-    if (prevDraft.indexOf(l) === -1) prevDraft.push(l);
-  });
 
-  coachSheet.getRange(rowIdx, 6, 1, 4).setValues([[
+  const prevSummary = String(coachSheet.getRange(rowIdx, 8).getValue() || "").split(" | ")[0];
+  const prevCodes = prevSummary ? prevSummary.split(",").map(function (x) { return x.trim(); }).filter(Boolean) : [];
+  draftCodes.forEach(function (c) { if (prevCodes.indexOf(c) === -1) prevCodes.push(c); });
+
+  const detailText = prevCodes.join(", ") + (catatan ? " | Catatan: " + catatan : "");
+  coachSheet.getRange(rowIdx, 6, 1, 3).setValues([[
     Object.keys(branchesPicked).join(", "),
-    prevDraft.length,
-    prevDraft.join("\n"),
-    catatan
+    prevCodes.length,
+    detailText
   ]]);
 
+  formatCoachDataSheet(coachSheet);
   refreshClassAssignments();
 
-  return {
-    ok: true,
-    message: "Ketersediaan sesi berhasil dicatat sebagai Draft di [Dec-26] - Coach Data.",
-    totalSlots: prevDraft.length,
-    timestamp: ts
-  };
+  return { ok: true, message: "Ketersediaan sesi berhasil dicatat sebagai Draft.", totalSlots: prevCodes.length, timestamp: ts };
 }
-
-/* ============================================================================
- * FORM 2: UPLOAD BUKTI TRAINING ROBOT (BER-GEOTAG -> DRIVE 13ov5X2Z...)
- * ============================================================================ */
 
 function handleSubmitTraining(ss, body) {
   const nama = String(body.namaCoach || "").trim();
@@ -757,83 +1112,62 @@ function handleSubmitTraining(ss, body) {
 
   const materiMeta = MATERI_LIST.filter(function (m) { return m.key === materi; })[0];
   if (!materiMeta) {
-    return { ok: false, message: "Materi harus salah satu dari: Builder Day 1, Builder Day 2, Engineer Day 1, Engineer Day 2." };
+    return { ok: false, message: "Materi harus Builder Day 1/2 atau Engineer Day 1/2." };
   }
 
-  // Simpan foto ke folder Drive khusus training
-  const photoUrl = savePhotoToDrive(
-    CONFIG.TRAINING_DRIVE_FOLDER_ID,
-    body.photo,
-    [tglLatihan, cabang, nama, materiMeta.short]
-  );
+  const photoUrl = savePhotoToDrive(CONFIG.TRAINING_DRIVE_FOLDER_ID, body.photo, [tglLatihan, getBranchShortCode(cabang), nama, materiMeta.short]);
 
-  const coachSheet = getOrCreateSheet(ss, CONFIG.COACH_DATA_SHEET_NAME, COACH_DATA_HEADERS, "#144A8C");
-  const trainLog = getOrCreateSheet(ss, CONFIG.LOG_TRAINING_SHEET, LOG_TRAINING_HEADERS, "#334155");
+  const coachSheet = prepareCoachDataSheet(ss);
+  const trainLog = getOrCreateSupportSheet(ss, CONFIG.LOG_TRAINING_SHEET, LOG_TRAINING_HEADERS);
   const ts = nowWibStr();
-
   trainLog.appendRow([ts, nama, email, cabang, materi, tglLatihan, latihanBareng, photoUrl, catatanKit]);
 
-  // Update baris coach pengirim di [Dec-26] - Coach Data
   const rowIdx = findOrCreateCoachRow(coachSheet, nama, email, phone, cabang);
-  coachSheet.getRange(rowIdx, materiMeta.colStart, 1, 4).setValues([[
-    tglLatihan,
-    cabang,
-    photoUrl,
-    "Menunggu"
-  ]]);
-  if (catatanKit) {
-    coachSheet.getRange(rowIdx, 26).setValue(catatanKit);
-  }
+  const infoLabel = tglLatihan + " · " + getBranchShortCode(cabang);
+
+  coachSheet.getRange(rowIdx, materiMeta.colStart).setValue(infoLabel);
+  coachSheet.getRange(rowIdx, materiMeta.colStart + 1).setFormula(makePhotoFormula(photoUrl));
+  coachSheet.getRange(rowIdx, materiMeta.colStart + 2).setValue("Menunggu");
+  if (catatanKit) coachSheet.getRange(rowIdx, 23).setValue(catatanKit);
   applyCoachSummaryFormulas(coachSheet, rowIdx);
 
-  // Jika latihan bareng coach lain (pisahkan koma), ikut perbarui link foto mereka jika barisnya ada
   if (latihanBareng) {
     const partners = latihanBareng.split(",").map(function (x) { return x.trim(); }).filter(Boolean);
     const idx = buildCoachIndex(coachSheet);
     partners.forEach(function (pName) {
       const pInfo = idx.byName[pName.toLowerCase()];
-      if (pInfo && pInfo.row !== rowIdx) {
-        const curStatus = String(coachSheet.getRange(pInfo.row, materiMeta.colStart + 3).getValue() || "").trim().toLowerCase();
-        if (curStatus !== "oke") {
-          coachSheet.getRange(pInfo.row, materiMeta.colStart, 1, 4).setValues([[
-            tglLatihan, cabang, photoUrl, "Menunggu"
-          ]]);
-        }
+      if (pInfo && pInfo.row !== rowIdx && pInfo.validasi[materi] !== "oke") {
+        coachSheet.getRange(pInfo.row, materiMeta.colStart).setValue(infoLabel);
+        coachSheet.getRange(pInfo.row, materiMeta.colStart + 1).setFormula(makePhotoFormula(photoUrl));
+        coachSheet.getRange(pInfo.row, materiMeta.colStart + 2).setValue("Menunggu");
       }
     });
   }
+
+  formatCoachDataSheet(coachSheet);
 
   return {
     ok: true,
     message: "Bukti training " + materi + " berhasil diunggah dan menunggu validasi tim Academic.",
     photoUrl: photoUrl,
     materi: materi,
-    statusValidasi: "Menunggu Validasi",
+    statusValidasi: "Menunggu",
     timestamp: ts
   };
 }
 
-/* ============================================================================
- * FORM 3: ABSENSI KELAS HOLIDAY PROGRAM (HARD GATE + SOFT GATE)
- * ============================================================================ */
-
 function handleSubmitAbsen(ss, body) {
   const missing = validateAbsenPayload(body);
-  if (missing.length > 0) {
-    return { ok: false, message: "Field wajib belum lengkap: " + missing.join(", ") };
-  }
+  if (missing.length > 0) return { ok: false, message: "Field wajib belum lengkap: " + missing.join(", ") };
 
   const materi = normalizeMateri(body.komponenKelas);
-  const coachSheet = ss.getSheetByName(CONFIG.COACH_DATA_SHEET_NAME);
-  const classSheet = getOrCreateClassDataSheet(ss);
-  ensureSheetHeaders(classSheet, CLASS_DATA_HEADERS, "#12673A");
+  const classSheet = prepareClassDataSheet(ss);
 
-  let statusTraining = "Tercatat";
+  let statusTraining = "Oke";
   let statusJadwal = "Sesuai";
   let matchedRow = -1;
 
   if (CONFIG.ENABLE_COACH_GATE) {
-    // 1. HARD GATE: cek validasi training = "Oke" di [Dec-26] - Coach Data
     const coachStatus = getSingleCoachStatus(
       ss,
       String(body.emailCoach || "").trim().toLowerCase(),
@@ -846,13 +1180,11 @@ function handleSubmitAbsen(ss, body) {
         ok: false,
         hardGateBlocked: true,
         materi: materi,
-        message: "Absen ditolak: bukti training kamu untuk materi " + materi + " belum divalidasi 'Oke' di [Dec-26] - Coach Data (status saat ini: " + (materiState === "menunggu" ? "Menunggu Validasi" : "Belum Upload") + ")."
+        message: "Absen ditolak: bukti training kamu untuk materi " + materi + " belum berstatus 'Oke' di [Dec-26] - Coach Data (status saat ini: " + (materiState === "menunggu" ? "Menunggu Validasi" : "Belum Upload") + ")."
       };
     }
-    statusTraining = "Oke";
 
-    // 2. SOFT GATE: cocokkan dengan slot di [Dec-26] - Class Data (Cabang + Materi)
-    const match = findMatchingClassRow(classSheet, body.namaCabang, materi, body.namaCoach, body.tanggalSesi);
+    const match = findMatchingClassRow(classSheet, body.namaCabang, materi, body.namaCoach);
     matchedRow = match.rowIndex;
 
     if (!match.isAssignedCoach) {
@@ -864,51 +1196,44 @@ function handleSubmitAbsen(ss, body) {
         };
       }
       statusJadwal = matchedRow !== -1 ? "Beda Jadwal" : "Tambahan";
-    } else {
-      statusJadwal = "Sesuai";
     }
   }
 
-  // 3. Upload foto absen kelas ke folder Drive absensi
   const photoUrl = savePhotoToDrive(
     CONFIG.CLASS_DRIVE_FOLDER_ID,
     body.photo,
-    [body.tanggalSesi, body.namaCabang, body.namaCoach, body.kodeKelas]
+    [body.tanggalSesi, getBranchShortCode(body.namaCabang), body.namaCoach, body.kodeKelas]
   );
 
   const nowWib = nowWibStr();
-  const absenCols = [
-    nowWib,
-    body.tanggalSesi,
-    body.startTime,
-    body.endTime,
-    body.namaCoach,
-    body.emailCoach,
-    body.komponenKelas,
-    body.kodeKelas,
-    photoUrl,
-    statusTraining,
-    statusJadwal,
-    body.alasanBedaJadwal || ""
-  ];
+  const jamAktual = body.startTime + " - " + body.endTime;
 
-  // Jika cocok dengan baris slot jadwal yang masih kosong absennya, isi langsung di baris sesi tersebut
-  if (matchedRow !== -1 && !String(classSheet.getRange(matchedRow, 11).getValue() || "").trim()) {
-    classSheet.getRange(matchedRow, 11, 1, absenCols.length).setValues([absenCols]);
-  } else {
-    const newRow = [
-      makeSlotId(body.namaCabang, body.tanggalSesi, materi),
-      body.namaCabang,
-      "Tambahan",
+  if (matchedRow !== -1 && !String(classSheet.getRange(matchedRow, 12).getValue() || "").trim()) {
+    classSheet.getRange(matchedRow, 11, 1, 10).setValues([[
+      statusJadwal,
       body.tanggalSesi,
-      body.startTime + "-" + body.endTime,
-      materi,
+      jamAktual,
+      body.namaCoach,
+      body.emailCoach,
+      body.kodeKelas,
       "",
-      body.namaCoach,
-      body.namaCoach,
-      ""
-    ].concat(absenCols);
-    classSheet.appendRow(newRow);
+      statusTraining,
+      body.alasanBedaJadwal || "-",
+      nowWib
+    ]]);
+    classSheet.getRange(matchedRow, 17).setFormula(makePhotoFormula(photoUrl));
+  } else {
+    const nextR = Math.max(CONFIG.DATA_START_ROW, classSheet.getLastRow() + 1);
+    ensureGridDimensions(classSheet, nextR + 2, CLASS_DATA_HEADERS.length);
+    const code = "HP-EXT-" + getBranchShortCode(body.namaCabang) + "-" + (materi.indexOf("Builder") !== -1 ? "BD" : "ED");
+    classSheet.getRange(nextR, 1, 1, CLASS_DATA_HEADERS.length).setValues([[
+      code, body.namaCabang, "Sesi Tambahan", body.tanggalSesi, jamAktual, materi,
+      "-", body.namaCoach, body.namaCoach, "-",
+      "Tambahan", body.tanggalSesi, jamAktual, body.namaCoach, body.emailCoach,
+      body.kodeKelas, "", statusTraining, body.alasanBedaJadwal || "-", nowWib
+    ]]);
+    classSheet.getRange(nextR, 17).setFormula(makePhotoFormula(photoUrl));
+    formatClassDataSheet(classSheet);
   }
 
   return {
@@ -933,15 +1258,13 @@ function validateAbsenPayload(b) {
     ["kodeKelas", "Kode Kelas"]
   ];
   const missing = [];
-  required.forEach(function (pair) {
-    if (!b[pair[0]] || !String(b[pair[0]]).trim()) missing.push(pair[1]);
-  });
+  required.forEach(function (p) { if (!b[p[0]] || !String(b[p[0]]).trim()) missing.push(p[1]); });
   if (!b.photo || !b.photo.base64) missing.push("Bukti Foto Kelas");
   return missing;
 }
 
 /* ============================================================================
- * HELPERS
+ * DATA INDEX & HELPERS
  * ============================================================================ */
 
 function getSingleCoachStatus(ss, emailLower, nameLower) {
@@ -952,14 +1275,12 @@ function getSingleCoachStatus(ss, emailLower, nameLower) {
     score: 0,
     draftCount: 0
   };
-  if (!coachSheet || coachSheet.getLastRow() < 2) return empty;
+  if (!coachSheet || coachSheet.getLastRow() < CONFIG.DATA_START_ROW) return empty;
   const idx = buildCoachIndex(coachSheet);
   const info = (emailLower && idx.byEmail[emailLower]) || (nameLower && idx.byName[nameLower]);
   if (!info) return empty;
   let score = 0;
-  Object.keys(info.validasi).forEach(function (k) {
-    if (info.validasi[k] === "oke") score++;
-  });
+  Object.keys(info.validasi).forEach(function (k) { if (info.validasi[k] === "oke") score++; });
   return {
     found: true,
     name: info.name,
@@ -975,21 +1296,22 @@ function getSingleCoachStatus(ss, emailLower, nameLower) {
 function buildCoachIndex(coachSheet) {
   const byEmail = {};
   const byName = {};
-  if (!coachSheet || coachSheet.getLastRow() < 2) return { byEmail: byEmail, byName: byName };
-  const vals = coachSheet.getRange(2, 1, coachSheet.getLastRow() - 1, COACH_DATA_HEADERS.length).getDisplayValues();
+  const startR = CONFIG.DATA_START_ROW;
+  if (!coachSheet || coachSheet.getLastRow() < startR) return { byEmail: byEmail, byName: byName };
+  const vals = coachSheet.getRange(startR, 1, coachSheet.getLastRow() - startR + 1, COACH_DATA_HEADERS.length).getDisplayValues();
   vals.forEach(function (r, i) {
     const info = {
-      row: i + 2,
+      row: startR + i,
       name: String(r[1] || "").trim(),
       email: String(r[2] || "").trim(),
-      phone: String(r[3] || "").trim(),
+      phone: String(r[3] || "").trim() === "-" ? "" : String(r[3] || "").trim(),
       branch: String(r[4] || "").trim(),
       draftCount: Number(r[6] || 0) || 0,
       validasi: {
-        "Builder Day 1": String(r[12] || "").trim().toLowerCase() || (r[11] ? "menunggu" : "belum"),
-        "Builder Day 2": String(r[16] || "").trim().toLowerCase() || (r[15] ? "menunggu" : "belum"),
-        "Engineer Day 1": String(r[20] || "").trim().toLowerCase() || (r[19] ? "menunggu" : "belum"),
-        "Engineer Day 2": String(r[24] || "").trim().toLowerCase() || (r[23] ? "menunggu" : "belum")
+        "Builder Day 1": String(r[10] || "belum").trim().toLowerCase(),
+        "Builder Day 2": String(r[13] || "belum").trim().toLowerCase(),
+        "Engineer Day 1": String(r[16] || "belum").trim().toLowerCase(),
+        "Engineer Day 2": String(r[19] || "belum").trim().toLowerCase()
       }
     };
     if (info.email) byEmail[info.email.toLowerCase()] = info;
@@ -998,11 +1320,12 @@ function buildCoachIndex(coachSheet) {
   return { byEmail: byEmail, byName: byName };
 }
 
-function findMatchingClassRow(classSheet, cabang, materi, namaCoach, tanggalSesi) {
-  if (!classSheet || classSheet.getLastRow() < 2) {
-    return { rowIndex: -1, isAssignedCoach: false, reasonPrompt: "Sesi ini belum terdaftar di jadwal. Tulis alasan pengisian sesi tambahan." };
+function findMatchingClassRow(classSheet, cabang, materi, namaCoach) {
+  const startR = CONFIG.DATA_START_ROW;
+  if (!classSheet || classSheet.getLastRow() < startR) {
+    return { rowIndex: -1, isAssignedCoach: false, reasonPrompt: "Sesi belum terdaftar di jadwal. Tulis alasan pengisian sesi tambahan." };
   }
-  const vals = classSheet.getRange(2, 1, classSheet.getLastRow() - 1, 11).getDisplayValues();
+  const vals = classSheet.getRange(startR, 1, classSheet.getLastRow() - startR + 1, 13).getDisplayValues();
   const cLower = String(cabang || "").trim().toLowerCase();
   const mLower = String(materi || "").trim().toLowerCase();
   const nLower = String(namaCoach || "").trim().toLowerCase();
@@ -1011,23 +1334,23 @@ function findMatchingClassRow(classSheet, cabang, materi, namaCoach, tanggalSesi
   for (let i = 0; i < vals.length; i++) {
     const rBranch = String(vals[i][1] || "").trim().toLowerCase();
     const rMateri = normalizeMateri(vals[i][5]).toLowerCase();
-    const hasAbsen = Boolean(String(vals[i][10] || "").trim());
+    const hasAbsen = Boolean(String(vals[i][11] || "").trim());
 
     const branchMatches = rBranch === cLower || rBranch.indexOf(cLower) !== -1 || cLower.indexOf(rBranch) !== -1;
     if (!branchMatches || rMateri !== mLower) continue;
 
-    if (fallbackSlotRow === -1 && !hasAbsen) fallbackSlotRow = i + 2;
+    if (fallbackSlotRow === -1 && !hasAbsen) fallbackSlotRow = startR + i;
 
     const draft = String(vals[i][6] || "").toLowerCase();
     const finalCoach = String(vals[i][8] || "").toLowerCase();
     if (finalCoach.indexOf(nLower) !== -1 || draft.indexOf(nLower) !== -1) {
-      return { rowIndex: i + 2, isAssignedCoach: true };
+      return { rowIndex: startR + i, isAssignedCoach: true };
     }
   }
   return {
     rowIndex: fallbackSlotRow,
     isAssignedCoach: false,
-    reasonPrompt: "Nama kamu tidak tercatat sebagai Coach Final atau Draft di cabang " + cabang + " (" + materi + "). Tulis alasannya supaya tim Academic langsung tahu."
+    reasonPrompt: "Nama kamu belum tercatat sebagai Coach Final atau Draft di cabang " + cabang + " (" + materi + "). Tulis alasannya supaya tim Academic langsung tahu."
   };
 }
 
@@ -1039,41 +1362,45 @@ function findOrCreateCoachRow(coachSheet, nama, email, phone, branch) {
     if (email && !found.email) coachSheet.getRange(found.row, 3).setValue(email);
     return found.row;
   }
-  const nextRow = coachSheet.getLastRow() + 1;
-  const newRow = new Array(COACH_DATA_HEADERS.length).fill("");
-  newRow[0] = "CRC-" + String(nextRow - 1).padStart(3, "0");
-  newRow[1] = nama;
-  newRow[2] = email;
-  newRow[3] = phone;
-  newRow[4] = branch;
-  coachSheet.appendRow(newRow);
+  const startR = CONFIG.DATA_START_ROW;
+  const nextRow = Math.max(startR, coachSheet.getLastRow() + 1);
+  ensureGridDimensions(coachSheet, nextRow + 2, COACH_DATA_HEADERS.length);
+  const nr = new Array(COACH_DATA_HEADERS.length).fill("");
+  nr[0] = "CRC-" + String(nextRow - startR + 1).padStart(3, "0");
+  nr[1] = nama;
+  nr[2] = email;
+  nr[3] = phone || "-";
+  nr[4] = branch || "-";
+  nr[6] = 0;
+  nr[10] = "Belum";
+  nr[13] = "Belum";
+  nr[16] = "Belum";
+  nr[19] = "Belum";
+  coachSheet.getRange(nextRow, 1, 1, COACH_DATA_HEADERS.length).setValues([nr]);
   applyCoachSummaryFormulas(coachSheet, nextRow);
   return nextRow;
 }
 
 function applyCoachSummaryFormulas(coachSheet, rowIdx) {
   const r = rowIdx;
-  const scoreFormula = '=COUNTIF(M' + r + ',"Oke")+COUNTIF(Q' + r + ',"Oke")+COUNTIF(U' + r + ',"Oke")+COUNTIF(Y' + r + ',"Oke")&"/4"';
-  const statusFormula = '=IF((COUNTIF(M' + r + ',"Oke")+COUNTIF(Q' + r + ',"Oke")+COUNTIF(U' + r + ',"Oke")+COUNTIF(Y' + r + ',"Oke"))=4,"Siap Semua",IF((COUNTIF(M' + r + ',"Oke")+COUNTIF(Q' + r + ',"Oke")+COUNTIF(U' + r + ',"Oke")+COUNTIF(Y' + r + ',"Oke"))>0,"Parsial","Belum"))';
-  coachSheet.getRange(r, 27).setFormula(scoreFormula);
-  coachSheet.getRange(r, 28).setFormula(statusFormula);
+  const countExpr = '(COUNTIF(K' + r + ',"Oke")+COUNTIF(N' + r + ',"Oke")+COUNTIF(Q' + r + ',"Oke")+COUNTIF(T' + r + ',"Oke"))';
+  coachSheet.getRange(r, 21).setFormula('=' + countExpr + '&" / 4"');
+  coachSheet.getRange(r, 22).setFormula('=IF(' + countExpr + '=4,"Siap Semua",IF(' + countExpr + '>0,"Parsial","Belum Siap"))');
 }
 
-function applyCoachValidationDropdowns(coachSheet) {
-  const rule = SpreadsheetApp.newDataValidation()
-    .requireValueInList(["Menunggu", "Oke", "Revisi"], true)
-    .setAllowInvalid(false)
-    .build();
-  const maxRows = Math.max(coachSheet.getMaxRows() - 1, 50);
-  [13, 17, 21, 25].forEach(function (col) {
-    coachSheet.getRange(2, col, maxRows, 1).setDataValidation(rule);
-  });
+function makePhotoFormula(url) {
+  const safe = String(url || "").replace(/"/g, '""');
+  return '=HYPERLINK("' + safe + '","Buka Foto")';
 }
 
-function getOrCreateSheet(ss, name, headers, colorHex) {
+function getOrCreateSupportSheet(ss, name, headers) {
   let sh = ss.getSheetByName(name);
   if (!sh) sh = ss.insertSheet(name);
-  ensureSheetHeaders(sh, headers, colorHex);
+  if (sh.getLastRow() === 0) {
+    sh.appendRow(headers);
+    sh.getRange(1, 1, 1, headers.length).setBackground("#334155").setFontColor("#FFFFFF").setFontWeight("bold");
+    sh.setFrozenRows(1);
+  }
   return sh;
 }
 
@@ -1082,26 +1409,14 @@ function getOrCreateClassDataSheet(ss) {
   if (sheet) return sheet;
   const all = ss.getSheets();
   for (let i = 0; i < all.length; i++) {
-    if (all[i].getSheetId() === CONFIG.CLASS_DATA_FALLBACK_GID) {
-      return all[i];
-    }
+    if (all[i].getSheetId() === CONFIG.CLASS_DATA_FALLBACK_GID) return all[i];
   }
   return ss.insertSheet(CONFIG.CLASS_DATA_SHEET_NAME);
 }
 
-function ensureSheetHeaders(sheet, headers, colorHex) {
-  if (sheet.getLastRow() === 0) {
-    sheet.appendRow(headers);
-    styleHeaderRow(sheet, headers.length, colorHex);
-  }
-}
-
-function styleHeaderRow(sheet, colCount, colorHex) {
-  const headerRange = sheet.getRange(1, 1, 1, colCount);
-  headerRange.setFontWeight("bold");
-  headerRange.setBackground(colorHex || "#144A8C");
-  headerRange.setFontColor("#FFFFFF");
-  sheet.setFrozenRows(1);
+function ensureGridDimensions(sh, minRows, minCols) {
+  if (sh.getMaxRows() < minRows) sh.insertRowsAfter(sh.getMaxRows(), minRows - sh.getMaxRows());
+  if (sh.getMaxColumns() < minCols) sh.insertColumnsAfter(sh.getMaxColumns(), minCols - sh.getMaxColumns());
 }
 
 function findHeaderRow(values, groupA, groupB) {
@@ -1133,10 +1448,6 @@ function normalizeMateri(raw) {
   return String(raw || "").trim();
 }
 
-function makeSlotId(branch, week, materi) {
-  return [sanitizeFilePart(branch), sanitizeFilePart(week), sanitizeFilePart(materi)].join("_").toUpperCase();
-}
-
 function deduplicateSlots(slots) {
   const seen = {};
   return slots.filter(function (s) {
@@ -1147,11 +1458,7 @@ function deduplicateSlots(slots) {
 }
 
 function sanitizeFilePart(str) {
-  return String(str || "")
-    .trim()
-    .replace(/[^a-zA-Z0-9_-]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .slice(0, 36) || "item";
+  return String(str || "").trim().replace(/[^a-zA-Z0-9_-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 36) || "item";
 }
 
 function savePhotoToDrive(folderId, photoObj, nameParts) {
@@ -1167,9 +1474,7 @@ function savePhotoToDrive(folderId, photoObj, nameParts) {
   try {
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
   } catch (_) {
-    try {
-      file.setSharing(DriveApp.Access.DOMAIN_WITH_LINK, DriveApp.Permission.VIEW);
-    } catch (__) {}
+    try { file.setSharing(DriveApp.Access.DOMAIN_WITH_LINK, DriveApp.Permission.VIEW); } catch (__) {}
   }
   return file.getUrl();
 }

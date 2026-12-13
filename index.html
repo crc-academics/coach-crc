@@ -1278,11 +1278,11 @@
     // Fallback jadwal Holiday Program Des 2026 (otomatis diganti live sync dari GAS begitu URL dipasang)
     const FALLBACK_SLOTS = (function () {
       const branches = [
-        { name: "Bintaro", days: ["Senin", "Rabu"], b: "09.00-11.30", e: "12.00-14.30" },
-        { name: "Taman Anggrek", days: ["Senin", "Rabu"], b: "10.00-12.30", e: "13.30-16.00" },
-        { name: "Summarecon Bekasi", days: ["Senin", "Selasa"], b: "09.30-12.00", e: "13.00-15.30" },
-        { name: "Resinda Karawang", days: ["Senin", "Rabu"], b: "10.00-12.30", e: "13.00-15.30" },
-        { name: "Kelapa Gading", days: ["Senin", "Selasa"], w1Days: ["Kamis", "Jumat"], b: "09.00-11.30", e: "14.00-16.30" }
+        { code: "BIN", name: "Tangerang Selatan - Bintaro Plus", days: ["Senin", "Rabu"], b: "09.00 - 11.30", e: "12.00 - 14.30" },
+        { code: "MTA", name: "Jakarta Barat - Taman Anggrek Mall", days: ["Senin", "Rabu"], b: "10.00 - 12.30", e: "13.30 - 16.00" },
+        { code: "BKS", name: "Bekasi - Summarecon Plus", days: ["Senin", "Selasa"], b: "09.30 - 12.00", e: "13.00 - 15.30" },
+        { code: "KRW", name: "Karawang - Resinda Park Mall", days: ["Senin", "Rabu"], b: "10.00 - 12.30", e: "13.00 - 15.30" },
+        { code: "KGD", name: "Jakarta Utara - Kelapa Gading Plus", days: ["Senin", "Selasa"], w1Days: ["Kamis", "Jumat"], b: "09.00 - 11.30", e: "14.00 - 16.30" }
       ];
       const weeks = ["Week 1 (14-20 Des)", "Week 2 (21-27 Des)", "Week 3 (28-31 Des)"];
       const list = [];
@@ -1290,13 +1290,13 @@
         weeks.forEach((wk, wi) => {
           const d = (wi === 0 && br.w1Days) ? br.w1Days : br.days;
           [
-            ["Builder Day 1", d[0], br.b],
-            ["Builder Day 2", d[1], br.b],
-            ["Engineer Day 1", d[0], br.e],
-            ["Engineer Day 2", d[1], br.e]
-          ].forEach(([m, day, tm]) => {
+            ["Builder Day 1", "BD1", d[0], br.b],
+            ["Builder Day 2", "BD2", d[1], br.b],
+            ["Engineer Day 1", "ED1", d[0], br.e],
+            ["Engineer Day 2", "ED2", d[1], br.e]
+          ].forEach(([m, mc, day, tm]) => {
             list.push({
-              slotId: `${br.name}_${wk}_${m}`.replace(/[^a-zA-Z0-9]+/g, "_").toUpperCase(),
+              slotId: `HP-W${wi + 1}-${br.code}-${mc}`,
               branch: br.name,
               week: wk,
               dayDate: day,
