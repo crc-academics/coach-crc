@@ -824,7 +824,8 @@ function formatCoachDataSheet(sh) {
   sh.setRowHeight(1, 32);
   sh.setRowHeight(2, 34);
   sh.setFrozenRows(2);
-  sh.setFrozenColumns(2);
+  // Kolom tidak dibekukan: banner grup di baris 1 di-merge melewati batas kolom beku dan Sheets menolaknya
+  sh.setFrozenColumns(0);
 
   COACH_COL_WIDTHS.forEach(function (px, i) { sh.setColumnWidth(i + 1, px); });
 
@@ -908,7 +909,7 @@ function formatClassDataSheet(sh) {
   sh.setRowHeight(1, 32);
   sh.setRowHeight(2, 34);
   sh.setFrozenRows(2);
-  sh.setFrozenColumns(3);
+  sh.setFrozenColumns(0);
 
   CLASS_COL_WIDTHS.forEach(function (px, i) { sh.setColumnWidth(i + 1, px); });
 
