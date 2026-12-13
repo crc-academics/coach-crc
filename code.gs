@@ -227,10 +227,9 @@ function syncExternalData() {
   const scheduleSlots = readScheduleFromAllLead();
   writeSyncedSchedule(syncSheet, scheduleSlots);
   rebuildOrMergeClassData(classSheet, scheduleSlots);
-  refreshClassAssignments();
+  const allLead = writeCoachesToAllLead(coachSheet, scheduleSlots);
+  refreshClassAssignments(allLead.ok ? allLead.finalMap : undefined);
   formatClassDataSheet(classSheet);
-
-  const allLead = writeCoachesToAllLead(coachSheet);
 
   return {
     ok: true,
@@ -533,13 +532,9 @@ function readScheduleFromHpTable() {
   return slots;
 }
 
+// Sumber jadwal = tab lama "Holiday Program Schedule" (SA menambah rombel di sini).
+// Tab "Jadwal Coach HP Dec-26" dibangun ulang dari data ini.
 function readScheduleFromAllLead() {
-  try {
-    const fromTable = readScheduleFromHpTable();
-    if (fromTable.length) return deduplicateSlots(fromTable);
-  } catch (err) {
-    Logger.log("HP table read warning, pakai tab lama: " + err);
-  }
   return readScheduleFromLegacyAllLead();
 }
 
@@ -569,7 +564,7 @@ function readScheduleFromLegacyAllLead() {
         currentWeek = formatWeekLabel(c1);
         continue;
       }
-      if (!currentWeek || !c0) continue;
+      if (!currentWeek || !c0 || !/ - /.test(c0)) continue;
       if (c0Lower === "holiday program schedule" || c0Lower === "builder" || c0Lower === "day 1") continue;
 
       const pairs = [
@@ -580,7 +575,6 @@ function readScheduleFromLegacyAllLead() {
       ];
 
       pairs.forEach(function (p) {
-        if (!p.dayDate && !p.time) return;
         slots.push({
           slotId: makeCleanSlotCode(c0, currentWeek, p.materi),
           branch: c0,
@@ -650,7 +644,7 @@ function getFallbackHolidaySlots() {
       out.push({ slotId: makeCleanSlotCode(br.name, wk, "Engineer Day 2"), branch: br.name, week: wk, dayDate: days[1], time: br.e, materi: "Engineer Day 2" });
     });
   });
-  return out;
+  return out.map(function (x) { x.fallback = true; return x; });
 }
 
 function writeSyncedSchedule(syncSheet, slots) {
@@ -713,7 +707,7 @@ function rebuildOrMergeClassData(classSheet, slots) {
   });
 }
 
-function refreshClassAssignments() {
+function refreshClassAssignments(finalMap) {
   const ss = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
   const coachSheet = ss.getSheetByName(CONFIG.COACH_DATA_SHEET_NAME);
   const classSheet = getOrCreateClassDataSheet(ss);
@@ -762,10 +756,8 @@ function refreshClassAssignments() {
     });
     const validNames = validCoaches.map(function (a) { return a.nama; });
 
-    let finalName = currentFinal;
-    if (!finalName && validCoaches.length === 1) {
-      finalName = validCoaches[0].nama;
-    }
+    // Coach Final murni keputusan HQ (kolom J tabel Holiday Program); tanpa peta, nilai yang ada dipertahankan
+    let finalName = finalMap ? (finalMap[slotId] || "") : currentFinal;
 
     let finalPhone = String(row[9] || "").trim();
     if (finalName) {
@@ -1010,6 +1002,11 @@ function doGet(e) {
     if (action === "setup") return jsonResponse(setupAllSheets());
     if (action === "sync") return jsonResponse(syncExternalData());
 
+    if (action === "myClasses") {
+      const mail = String((e.parameter && e.parameter.email) || "").trim().toLowerCase();
+      return jsonResponse(listClassesForCoach(ss, mail));
+    }
+
     if (action === "coachStatus") {
       const email = String((e.parameter && e.parameter.email) || "").trim().toLowerCase();
       const name = String((e.parameter && e.parameter.name) || "").trim().toLowerCase();
@@ -1054,16 +1051,6 @@ function doGet(e) {
     slots.forEach(function (s) { if (s.branch) branchSet[s.branch] = true; });
     const branches = Object.keys(branchSet);
 
-    const coaches = [];
-    if (coachSheet && coachSheet.getLastRow() >= startR) {
-      const vals = coachSheet.getRange(startR, 1, coachSheet.getLastRow() - startR + 1, 5).getDisplayValues();
-      vals.forEach(function (r) {
-        if (r[1] && !isDummyCoach(r[1], r[2], r[4])) {
-          coaches.push({ id: r[0], name: r[1], email: r[2], phone: r[3] === "-" ? "" : r[3], branch: r[4] });
-        }
-      });
-    }
-
     const emailParam = String((e && e.parameter && e.parameter.email) || "").trim().toLowerCase();
     const nameParam = String((e && e.parameter && e.parameter.name) || "").trim().toLowerCase();
     const coachStatus = (emailParam || nameParam) ? getSingleCoachStatus(ss, emailParam, nameParam) : null;
@@ -1074,7 +1061,6 @@ function doGet(e) {
       gateEnabled: CONFIG.ENABLE_COACH_GATE,
       branches: branches,
       slots: slots,
-      coaches: coaches,
       coachStatus: coachStatus,
       timestamp: nowWibStr()
     });
@@ -1117,6 +1103,10 @@ function handleSubmitAvailability(ss, body) {
 
   if (!nama || !email) return { ok: false, message: "Nama lengkap dan email coach wajib diisi." };
   if (!slots.length) return { ok: false, message: "Pilih minimal 1 sesi Holiday Program." };
+  if (body.replaceAll === true) {
+    const problem = validateAvailabilitySelection(slots);
+    if (problem) return { ok: false, message: problem };
+  }
 
   const coachSheet = prepareCoachDataSheet(ss);
   const availSheet = getOrCreateSupportSheet(ss, CONFIG.LOG_AVAILABILITY_SHEET, LOG_AVAILABILITY_HEADERS);
@@ -1173,6 +1163,25 @@ function handleSubmitAvailability(ss, body) {
   const allLead = writeCoachesToAllLead(coachSheet);
 
   return { ok: true, message: "Ketersediaan sesi berhasil dicatat sebagai Draft.", totalSlots: prevCodes.length, allLead: allLead, timestamp: ts };
+}
+
+// Satu cabang, satu track, dan tiap week wajib lengkap Day 1 + Day 2 (coach tidak boleh ganti di Day 2)
+function validateAvailabilitySelection(slots) {
+  const branches = {}, tracks = {}, weeks = {};
+  const re = /^HP-W(\d)-([A-Z]{3})-([BE])D([12])$/;
+  for (let i = 0; i < slots.length; i++) {
+    const code = String(slots[i].slotId || "");
+    const m = code.match(re);
+    if (!m) return "Kode sesi tidak dikenali: " + code;
+    branches[m[2]] = true; tracks[m[3]] = true;
+    if (!weeks[m[1]]) weeks[m[1]] = {};
+    weeks[m[1]][m[4]] = true;
+  }
+  if (Object.keys(branches).length > 1) return "Pilih satu cabang saja.";
+  if (Object.keys(tracks).length > 1) return "Pilih salah satu track: Builder atau Engineer.";
+  const incomplete = Object.keys(weeks).filter(function (w) { return !(weeks[w]["1"] && weeks[w]["2"]); });
+  if (incomplete.length) return "Week " + incomplete.join(", ") + " harus mencakup Day 1 dan Day 2 (coach yang sama).";
+  return "";
 }
 
 function handleSubmitTraining(ss, body) {
@@ -1238,113 +1247,6 @@ function handleSubmitTraining(ss, body) {
   };
 }
 
-function handleSubmitAbsen(ss, body) {
-  const missing = validateAbsenPayload(body);
-  if (missing.length > 0) return { ok: false, message: "Field wajib belum lengkap: " + missing.join(", ") };
-
-  const materi = normalizeMateri(body.komponenKelas);
-  const classSheet = prepareClassDataSheet(ss);
-
-  let statusTraining = "Oke";
-  let statusJadwal = "Sesuai";
-  let matchedRow = -1;
-
-  if (CONFIG.ENABLE_COACH_GATE) {
-    const coachStatus = getSingleCoachStatus(
-      ss,
-      String(body.emailCoach || "").trim().toLowerCase(),
-      String(body.namaCoach || "").trim().toLowerCase()
-    );
-    const materiState = coachStatus && coachStatus.validasi ? (coachStatus.validasi[materi] || "belum") : "belum";
-
-    if (materiState !== "oke") {
-      return {
-        ok: false,
-        hardGateBlocked: true,
-        materi: materi,
-        message: "Absen ditolak: bukti training kamu untuk materi " + materi + " belum berstatus 'Oke' di [Dec-26] - Coach Data (status saat ini: " + (materiState === "menunggu" ? "Menunggu Validasi" : "Belum Upload") + ")."
-      };
-    }
-
-    const match = findMatchingClassRow(classSheet, body.namaCabang, materi, body.namaCoach);
-    matchedRow = match.rowIndex;
-
-    if (!match.isAssignedCoach) {
-      if (!String(body.alasanBedaJadwal || "").trim()) {
-        return {
-          ok: false,
-          needsReason: true,
-          message: match.reasonPrompt || "Sesi/cabang ini berbeda dari jadwal Draft atau Coach Final kamu. Tulis alasannya dulu sebelum kirim absen."
-        };
-      }
-      statusJadwal = matchedRow !== -1 ? "Beda Jadwal" : "Tambahan";
-    }
-  }
-
-  const photoUrl = savePhotoToDrive(
-    CONFIG.CLASS_DRIVE_FOLDER_ID,
-    body.photo,
-    [body.tanggalSesi, getBranchShortCode(body.namaCabang), body.namaCoach, body.kodeKelas]
-  );
-
-  const nowWib = nowWibStr();
-  const jamAktual = body.startTime + " - " + body.endTime;
-
-  if (matchedRow !== -1 && !String(classSheet.getRange(matchedRow, 12).getValue() || "").trim()) {
-    classSheet.getRange(matchedRow, 11, 1, 10).setValues([[
-      statusJadwal,
-      body.tanggalSesi,
-      jamAktual,
-      body.namaCoach,
-      body.emailCoach,
-      body.kodeKelas,
-      "",
-      statusTraining,
-      body.alasanBedaJadwal || "-",
-      nowWib
-    ]]);
-    classSheet.getRange(matchedRow, 17).setFormula(makePhotoFormula(photoUrl));
-  } else {
-    const nextR = Math.max(CONFIG.DATA_START_ROW, classSheet.getLastRow() + 1);
-    ensureGridDimensions(classSheet, nextR + 2, CLASS_DATA_HEADERS.length);
-    const code = "HP-EXT-" + getBranchShortCode(body.namaCabang) + "-" + (materi.indexOf("Builder") !== -1 ? "BD" : "ED");
-    classSheet.getRange(nextR, 1, 1, CLASS_DATA_HEADERS.length).setValues([[
-      code, body.namaCabang, "Sesi Tambahan", body.tanggalSesi, jamAktual, materi,
-      "-", body.namaCoach, body.namaCoach, "-",
-      "Tambahan", body.tanggalSesi, jamAktual, body.namaCoach, body.emailCoach,
-      body.kodeKelas, "", statusTraining, body.alasanBedaJadwal || "-", nowWib
-    ]]);
-    classSheet.getRange(nextR, 17).setFormula(makePhotoFormula(photoUrl));
-    formatClassDataSheet(classSheet);
-  }
-
-  return {
-    ok: true,
-    message: "Absen kelas berhasil disimpan ke [Dec-26] - Class Data.",
-    photoUrl: photoUrl,
-    statusValidasi: statusTraining + " · " + statusJadwal,
-    sheetName: classSheet.getName(),
-    timestamp: nowWib
-  };
-}
-
-function validateAbsenPayload(b) {
-  const required = [
-    ["tanggalSesi", "Tanggal Sesi Kelas"],
-    ["startTime", "Start Time"],
-    ["endTime", "End Time"],
-    ["namaCoach", "Nama Lengkap Coach"],
-    ["emailCoach", "Email Coach"],
-    ["komponenKelas", "Komponen Kelas"],
-    ["namaCabang", "Nama Cabang"],
-    ["kodeKelas", "Kode Kelas"]
-  ];
-  const missing = [];
-  required.forEach(function (p) { if (!b[p[0]] || !String(b[p[0]]).trim()) missing.push(p[1]); });
-  if (!b.photo || !b.photo.base64) missing.push("Bukti Foto Kelas");
-  return missing;
-}
-
 /* ============================================================================
  * DATA INDEX & HELPERS
  * ============================================================================ */
@@ -1367,13 +1269,27 @@ function getSingleCoachStatus(ss, emailLower, nameLower) {
     found: true,
     name: info.name,
     email: info.email,
-    phone: info.phone,
+    hasPhone: Boolean(info.phone),
+    phoneMasked: maskPhone(info.phone),
     branch: info.branch,
     validasi: info.validasi,
+    training: readTrainingForEmail(ss, String(info.email || "").toLowerCase()),
     score: score,
     draftCount: info.draftCount,
     availableSlots: info.draftCodes
   };
+}
+
+// Bukti training terakhir per materi (dari _Log_Training), supaya coach bisa melihat dan menggantinya
+function readTrainingForEmail(ss, emailLower) {
+  const out = {};
+  const sh = ss.getSheetByName(CONFIG.LOG_TRAINING_SHEET);
+  if (!sh || sh.getLastRow() < 2 || !emailLower) return out;
+  sh.getRange(2, 1, sh.getLastRow() - 1, 9).getDisplayValues().forEach(function (r) {
+    if (String(r[2] || "").trim().toLowerCase() !== emailLower) return;
+    out[normalizeMateri(r[4])] = { uploadedAt: r[0], cabang: r[3], tanggal: r[5], photoUrl: r[7] };
+  });
+  return out;
 }
 
 function buildCoachIndex(coachSheet) {
@@ -1568,27 +1484,23 @@ function nowWibStr() {
 }
 
 /* ============================================================================
- * TULIS BALIK KE ALL LEAD (tab "Jadwal Coach HP Dec-26" + kolom F/K tabel lama)
+ * ALL LEAD: tab "Jadwal Coach HP Dec-26" (dibangun ulang dari jadwal SA) + kolom F/K tabel lama
  * ============================================================================ */
 
-// Coach lolos satu track bila KEDUA hari track itu berstatus Oke di Coach Data
-function isCoachQualified(info, track) {
-  const v = info.validasi || {};
-  return track === "Builder"
-    ? (v["Builder Day 1"] === "oke" && v["Builder Day 2"] === "oke")
-    : (v["Engineer Day 1"] === "oke" && v["Engineer Day 2"] === "oke");
-}
-
-function slotBranchCode(slotId) {
-  const parts = String(slotId || "").split("-");
-  return parts.length >= 4 ? parts[2] : "";
-}
+const HP_WEEK_COLORS = ["#DCEBFA", "#DDF0DF", "#FFF1CC", "#F3E5F5"];
+const HP_NAVY = "#1F3A5F";
 
 function normalizeWaNumber(raw) {
   let d = String(raw || "").replace(/\D/g, "");
   if (!d) return "";
   if (d.charAt(0) === "0") d = "62" + d.slice(1);
   return d;
+}
+
+function maskPhone(raw) {
+  const d = normalizeWaNumber(raw);
+  if (d.length < 8) return "";
+  return "+" + d.slice(0, 5) + "•••••" + d.slice(-4);
 }
 
 // Fallback nomor WA dari daftar manual di tab lama (kolom L ke kanan: nama, email, no.WA)
@@ -1624,51 +1536,202 @@ function collectCoachInfos(coachSheet) {
   return list.filter(function (i) { return i.name && !isDummyCoach(i.name, i.email, i.branch); });
 }
 
-function coachMatchesBranch(info, branchName, branchCode) {
-  if (info.branch && info.branch === branchName) return true;
-  return info.draftCodes.some(function (c) { return slotBranchCode(c) === branchCode; });
+// "Lidya Nur Hayati (62895...)" atau "Lidya Nur Hayati" -> "Lidya Nur Hayati"
+function coachNameFromCell(text) {
+  const first = String(text || "").split("\n")[0].trim();
+  return first.replace(/\s*\(.*\)\s*$/, "").trim();
 }
 
-function writeCoachesToAllLead(coachSheet) {
-  const result = { ok: false, tableRows: 0, legacyCells: 0, message: "" };
+function parseSlotTrackDay(slot) {
+  const m = String(slot.materi || "");
+  return { track: m.indexOf("Engineer") !== -1 ? "Engineer" : "Builder", day: m.indexOf("2") !== -1 ? 2 : 1 };
+}
+
+function hpWeekLabelForTable(weekLabel) {
+  const m = String(weekLabel || "").match(/week\s*(\d+)\s*\((\d+)-(\d+)\s*des\)/i);
+  return m ? "Week " + m[1] + " · " + m[2] + "–" + m[3] + " Des" : String(weekLabel || "");
+}
+
+function hpDayParts(dayDate) {
+  const m = String(dayDate || "").match(/^([^,]+),\s*(\d{1,2})\s*desember/i);
+  if (!m) return { hari: "", tanggal: "", iso: "" };
+  const d = parseInt(m[2], 10);
+  return { hari: m[1].trim(), tanggal: d + " Des 2026", iso: "2026-12-" + (d < 10 ? "0" + d : d) };
+}
+
+function hpTimeParts(time) {
+  const m = String(time || "").match(/(\d{1,2})[.:](\d{2})\s*-\s*(\d{1,2})[.:](\d{2})/);
+  if (!m) return { text: "", start: "", end: "", sMin: -1, eMin: -1 };
+  const pad = function (x) { return (x.length < 2 ? "0" : "") + x; };
+  return {
+    text: pad(m[1]) + "." + m[2] + " - " + pad(m[3]) + "." + m[4],
+    start: pad(m[1]) + ":" + m[2],
+    end: pad(m[3]) + ":" + m[4],
+    sMin: parseInt(m[1], 10) * 60 + parseInt(m[2], 10),
+    eMin: parseInt(m[3], 10) * 60 + parseInt(m[4], 10)
+  };
+}
+
+function readCoachFinalMap() {
+  const map = {};
   try {
     const ext = SpreadsheetApp.openById(CONFIG.ALL_LEAD_SCHEDULE_ID);
+    const sh = getAllLeadSheetByTabOrGid(ext, CONFIG.ALL_LEAD_HP_TABLE_TAB, CONFIG.ALL_LEAD_HP_TABLE_GID);
+    if (!sh || sh.getLastRow() <= CONFIG.HP_TABLE_HEADER_ROW) return map;
+    const startR = CONFIG.HP_TABLE_HEADER_ROW + 1;
+    sh.getRange(startR, 10, sh.getLastRow() - startR + 1, 2).getDisplayValues().forEach(function (r) {
+      const slotId = String(r[1] || "").trim();
+      const name = coachNameFromCell(r[0]);
+      if (slotId && name) map[slotId] = name;
+    });
+  } catch (err) {
+    Logger.log("readCoachFinalMap: " + err);
+  }
+  return map;
+}
+
+// Membangun ulang tab tabel dari jadwal SA, mempertahankan kolom J (Coach Final, diisi HQ) berdasarkan Slot ID.
+function writeCoachesToAllLead(coachSheet, slotsArg) {
+  const result = { ok: false, tableRows: 0, legacyCells: 0, finalMap: {}, message: "" };
+  try {
+    const ext = SpreadsheetApp.openById(CONFIG.ALL_LEAD_SCHEDULE_ID);
+    const slots = (slotsArg && slotsArg.length) ? slotsArg : readScheduleFromAllLead();
+    if (slots.some(function (x) { return x.fallback; })) {
+      result.message = "Jadwal All Lead tidak terbaca (memakai jadwal cadangan); tabel tidak diubah.";
+      return result;
+    }
     const infos = collectCoachInfos(coachSheet);
     const oldSheet = getAllLeadSheetByTabOrGid(ext, CONFIG.ALL_LEAD_SCHEDULE_TAB, CONFIG.ALL_LEAD_SCHEDULE_GID);
     const waByEmail = readWaFallbackByEmail(oldSheet);
+    const infoByName = {};
+    infos.forEach(function (c) { infoByName[c.name.toLowerCase()] = c; });
 
-    // 1) Tab tabel baru: H = Coach Tersedia (dari form), I = Coach Lolos Training
     const table = getAllLeadSheetByTabOrGid(ext, CONFIG.ALL_LEAD_HP_TABLE_TAB, CONFIG.ALL_LEAD_HP_TABLE_GID);
-    if (table && table.getLastRow() > CONFIG.HP_TABLE_HEADER_ROW) {
-      const startR = CONFIG.HP_TABLE_HEADER_ROW + 1;
-      const n = table.getLastRow() - startR + 1;
-      const meta = table.getRange(startR, 1, n, 11).getDisplayValues();
-      const hi = [];
-      let changed = 0;
-      const cur = table.getRange(startR, 8, n, 2).getValues();
-      meta.forEach(function (r, i) {
-        const slotId = String(r[10] || "").trim();
-        const branch = String(r[1] || "").trim();
-        const track = String(r[2] || "").trim();
-        if (!slotId || slotId.indexOf("HP-") !== 0) { hi.push([cur[i][0], cur[i][1]]); return; }
-        const bCode = slotBranchCode(slotId);
-        const avail = infos.filter(function (c) { return c.draftCodes.indexOf(slotId) !== -1; })
-          .map(function (c) { return c.name; }).join(", ");
-        const qualified = infos.filter(function (c) { return isCoachQualified(c, track) && coachMatchesBranch(c, branch, bCode); })
-          .map(function (c) { return formatCoachLine(c, waByEmail); }).join("\n");
-        if (String(cur[i][0]) !== avail || String(cur[i][1]) !== qualified) changed++;
-        hi.push([avail, qualified]);
-      });
-      if (changed) table.getRange(startR, 8, n, 2).setValues(hi);
-      table.getRange(startR, 9, n, 1).setWrap(true);
-      result.tableRows = changed;
-    }
+    if (!table) { result.message = "Tab tabel Holiday Program tidak ditemukan."; return result; }
+    const startR = CONFIG.HP_TABLE_HEADER_ROW + 1;
 
-    // 2) Tabel lama: F = approved Builder, K = approved Engineer (per cabang per week).
-    //    Hanya menimpa sel kosong atau isi yang sebelumnya diisi otomatis (HQ yang mengetik manual tidak ditimpa).
+    // 1) simpan Coach Final lama (kolom J) per Slot ID, plus baris lama yang kini hilang dari jadwal SA
+    const keep = {};
+    const oldRows = [];
+    if (table.getLastRow() >= startR) {
+      table.getRange(startR, 1, table.getLastRow() - startR + 1, 14).getDisplayValues().forEach(function (r) {
+        const sid = String(r[10] || "").trim();
+        if (sid) { keep[sid] = String(r[9] || ""); oldRows.push(r); }
+      });
+    }
+    const liveIds = {};
+    slots.forEach(function (s) { liveIds[s.slotId] = true; });
+
+    // 2) susun baris
+    const rows = [];
+    slots.forEach(function (s) {
+      const td = parseSlotTrackDay(s);
+      const dp = hpDayParts(s.dayDate);
+      const tp = hpTimeParts(s.time);
+      rows.push({
+        slot: s, track: td.track, day: td.day, orphan: false, dp: dp, tp: tp,
+        week: parseInt((String(s.week).match(/\d+/) || ["1"])[0], 10),
+        vals: [hpWeekLabelForTable(s.week), s.branch, td.track, "Day " + td.day,
+          dp.hari || "Belum dijadwalkan", dp.tanggal, tp.text, "", "", keep[s.slotId] || "", s.slotId, dp.iso, tp.start, tp.end]
+      });
+    });
+    oldRows.forEach(function (r) {
+      const sid = String(r[10] || "").trim();
+      if (liveIds[sid]) return;
+      const v = r.slice(0, 14);
+      v[4] = "Dibatalkan"; v[6] = "Hilang dari jadwal SA";
+      rows.push({ slot: { slotId: sid, branch: v[1], materi: v[2] + " " + v[3], week: v[0], dayDate: "", time: "" },
+        track: v[2], day: parseInt(String(v[3]).replace(/\D/g, ""), 10) || 1, orphan: true,
+        dp: { iso: "" }, tp: { sMin: -1, eMin: -1 }, week: parseInt((String(v[0]).match(/\d+/) || ["1"])[0], 10), vals: v });
+    });
+
+    // 3) Coach Tersedia (H), Coach Lolos Training (I), default Coach Final Day 2 = Day 1
+    const slotKey = function (r) { return r.slot.branch + "|" + r.week + "|" + r.track; };
+    const finalByKeyDay = {};
+    rows.forEach(function (r) { if (r.vals[9]) finalByKeyDay[slotKey(r) + "|" + r.day] = r.vals[9]; });
+    const approvedNamesByRow = [];
+    rows.forEach(function (r, i) {
+      if (r.orphan) { approvedNamesByRow.push([]); return; }
+      const materi = r.track + " Day " + r.day;
+      const avail = infos.filter(function (c) { return c.draftCodes.indexOf(r.slot.slotId) !== -1; });
+      const approved = avail.filter(function (c) { return c.validasi[materi] === "oke"; });
+      r.vals[7] = avail.map(function (c) { return c.name; }).join(", ");
+      r.vals[8] = approved.map(function (c) { return formatCoachLine(c, waByEmail); }).join("\n");
+      approvedNamesByRow.push(approved.map(function (c) { return c.name; }));
+      if (!r.vals[9] && r.day === 2 && finalByKeyDay[slotKey(r) + "|1"]) {
+        r.vals[9] = finalByKeyDay[slotKey(r) + "|1"];
+      }
+    });
+
+    // 4) tandai Coach Final: bentrok jadwal (merah) / belum lolos training hari itu (kuning)
+    const flags = rows.map(function () { return { color: null, note: "" }; });
+    rows.forEach(function (r, i) {
+      const name = coachNameFromCell(r.vals[9]);
+      if (!name || r.orphan) return;
+      const info = infoByName[name.toLowerCase()];
+      const materi = r.track + " Day " + r.day;
+      if (info && info.validasi[materi] !== "oke") {
+        flags[i] = { color: "#FDE68A", note: name + " belum lolos training " + materi + " (status: " + info.validasi[materi] + ")." };
+      }
+      rows.forEach(function (o, j) {
+        if (j === i || o.orphan || coachNameFromCell(o.vals[9]).toLowerCase() !== name.toLowerCase()) return;
+        if (!r.dp.iso || r.dp.iso !== o.dp.iso || r.tp.sMin < 0 || o.tp.sMin < 0) return;
+        if (r.tp.sMin < o.tp.eMin && o.tp.sMin < r.tp.eMin) {
+          flags[i] = { color: "#FCA5A5", note: "Bentrok dengan " + o.slot.slotId + " (" + o.slot.branch + ", " + o.vals[6] + ")." };
+        }
+      });
+    });
+
+    // 5) tulis ke sheet
+    const n = rows.length;
+    if (table.getMaxRows() < startR + n + 2) table.insertRowsAfter(table.getMaxRows(), startR + n + 2 - table.getMaxRows());
+    const lastOld = Math.max(table.getLastRow(), startR);
+    table.getRange(startR, 1, lastOld - startR + 1, 14).clear();
+    table.getRange(startR, 12, n, 3).setNumberFormat("@");
+    table.getRange(startR, 1, n, 14).setValues(rows.map(function (r) { return r.vals; }));
+
+    const body = table.getRange(startR, 1, n, 14);
+    body.setFontFamily("Arial").setFontSize(10).setVerticalAlignment("middle");
+    const bgs = rows.map(function (r, i) {
+      const base = r.orphan ? "#E5E7EB" : HP_WEEK_COLORS[(r.week - 1) % HP_WEEK_COLORS.length];
+      return new Array(14).fill(base).map(function (c, ci) { return (ci === 9 && flags[i].color) ? flags[i].color : c; });
+    });
+    body.setBackgrounds(bgs);
+    table.getRange(startR, 1, n, 1).setFontWeight("bold");
+    table.getRange(startR, 4, n, 4).setHorizontalAlignment("center");
+    table.getRange(startR, 9, n, 1).setWrap(true);
+    table.getRange(startR, 11, n, 4).setFontColor("#999999");
+    table.getRange(startR, 11, n, 1).setFontSize(8);
+    table.getRange(startR, 10, n, 1).setNotes(flags.map(function (f) { return [f.note]; }));
+    let prevWeek = null;
+    rows.forEach(function (r, i) {
+      if (r.week !== prevWeek) {
+        table.getRange(startR + i, 1, 1, 14).setBorder(true, null, null, null, null, null, HP_NAVY, SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
+        prevWeek = r.week;
+      }
+      const jCell = table.getRange(startR + i, 10);
+      const names = approvedNamesByRow[i] || [];
+      if (names.length) jCell.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(names, true).setAllowInvalid(true).build());
+      else jCell.clearDataValidation();
+    });
+    result.tableRows = n;
+
+    // 6) kolom F/K tabel lama = Coach Final per cabang per week (hanya sel kosong atau hasil auto-fill sebelumnya)
     if (oldSheet) {
       const props = PropertiesService.getScriptProperties();
       const auto = JSON.parse(props.getProperty("HP_AUTOFILL_FK") || "{}");
+      const finalByBranchWeekTrack = {};
+      rows.forEach(function (r) {
+        const name = coachNameFromCell(r.vals[9]);
+        if (!name || r.orphan) return;
+        const k = r.slot.branch + "|" + r.week + "|" + r.track;
+        if (!finalByBranchWeekTrack[k]) finalByBranchWeekTrack[k] = {};
+        finalByBranchWeekTrack[k][r.day] = name;
+      });
+      const lineFor = function (name) {
+        const info = infoByName[name.toLowerCase()];
+        return info ? formatCoachLine(info, waByEmail) : name;
+      };
       const vals = oldSheet.getDataRange().getDisplayValues();
       let week = 0;
       vals.forEach(function (row, i) {
@@ -1679,10 +1742,11 @@ function writeCoachesToAllLead(coachSheet) {
           return;
         }
         if (!week || !c0 || !/ - /.test(c0)) return;
-        const bCode = getBranchShortCode(c0);
         [{ col: 6, track: "Builder" }, { col: 11, track: "Engineer" }].forEach(function (t) {
-          const text = infos.filter(function (c) { return isCoachQualified(c, t.track) && coachMatchesBranch(c, c0, bCode); })
-            .map(function (c) { return formatCoachLine(c, waByEmail); }).join("\n");
+          const d = finalByBranchWeekTrack[c0 + "|" + week + "|" + t.track] || {};
+          let text = "";
+          if (d[1] && d[2] && d[1] === d[2]) text = lineFor(d[1]);
+          else text = [d[1] ? lineFor(d[1]) + " (Day 1)" : "", d[2] ? lineFor(d[2]) + " (Day 2)" : ""].filter(Boolean).join("\n");
           const key = (i + 1) + ":" + t.col;
           const cell = oldSheet.getRange(i + 1, t.col);
           const current = String(cell.getValue() || "");
@@ -1694,6 +1758,11 @@ function writeCoachesToAllLead(coachSheet) {
       });
       props.setProperty("HP_AUTOFILL_FK", JSON.stringify(auto));
     }
+
+    rows.forEach(function (r) {
+      const name = coachNameFromCell(r.vals[9]);
+      if (name && !r.orphan) result.finalMap[r.slot.slotId] = name;
+    });
     result.ok = true;
     result.message = "All Lead terbarui.";
   } catch (err) {
@@ -1701,4 +1770,122 @@ function writeCoachesToAllLead(coachSheet) {
     Logger.log(result.message);
   }
   return result;
+}
+
+/* ============================================================================
+ * ABSEN KELAS (dropdown sesi dari Class Data, Coach Final ditetapkan HQ)
+ * ============================================================================ */
+
+function todayWibIso() {
+  return Utilities.formatDate(new Date(), CONFIG.TIMEZONE, "yyyy-MM-dd");
+}
+
+function nowWibMinutes() {
+  const p = Utilities.formatDate(new Date(), CONFIG.TIMEZONE, "HH:mm").split(":");
+  return parseInt(p[0], 10) * 60 + parseInt(p[1], 10);
+}
+
+// Sesi boleh diabsen bila sudah dimulai (tanggal lewat, atau hari ini dan jam mulai sudah tiba)
+function isSessionStarted(dayDate, time) {
+  const dp = hpDayParts(dayDate);
+  if (!dp.iso) return false;
+  const today = todayWibIso();
+  if (dp.iso < today) return true;
+  if (dp.iso > today) return false;
+  const tp = hpTimeParts(time);
+  return tp.sMin < 0 ? true : nowWibMinutes() >= tp.sMin;
+}
+
+function listClassesForCoach(ss, emailLower) {
+  const out = { ok: true, mine: [], substitute: [] };
+  const coachSheet = ss.getSheetByName(CONFIG.COACH_DATA_SHEET_NAME);
+  const classSheet = ss.getSheetByName(CONFIG.CLASS_DATA_SHEET_NAME);
+  if (!coachSheet || !classSheet) return out;
+  const info = buildCoachIndex(coachSheet).byEmail[emailLower];
+  if (!info) { out.ok = false; out.message = "Email belum terdaftar."; return out; }
+  const startR = CONFIG.DATA_START_ROW;
+  if (classSheet.getLastRow() < startR) return out;
+  const vals = classSheet.getRange(startR, 1, classSheet.getLastRow() - startR + 1, 15).getDisplayValues();
+  vals.forEach(function (r) {
+    const slotId = String(r[0] || "").trim();
+    const finalCoach = String(r[8] || "").trim();
+    if (!slotId || !finalCoach || !isSessionStarted(r[3], r[4])) return;
+    const materi = normalizeMateri(r[5]);
+    const absenBy = String(r[14] || "").trim().toLowerCase();
+    const done = Boolean(String(r[11] || "").trim());
+    const item = {
+      slotId: slotId, branch: r[1], week: r[2], dayDate: r[3], time: r[4], materi: materi,
+      finalCoach: finalCoach, status: String(r[10] || ""), done: done
+    };
+    if (finalCoach.toLowerCase() === info.name.toLowerCase()) {
+      out.mine.push(item);
+    } else if (info.validasi[materi] === "oke" && (!done || absenBy === emailLower)) {
+      out.substitute.push(item);
+    }
+  });
+  return out;
+}
+
+function handleSubmitAbsen(ss, body) {
+  const slotId = String(body.slotId || "").trim();
+  const email = String(body.emailCoach || "").trim().toLowerCase();
+  if (!slotId) return { ok: false, message: "Form absen versi lama sudah tidak dipakai. Muat ulang halaman ini lalu pilih sesi dari daftar." };
+  if (!email) return { ok: false, message: "Email coach wajib ada. Masuk ulang ke portal." };
+  if (!body.photo || !body.photo.base64) return { ok: false, message: "Foto kelas ber-geotag wajib diunggah." };
+  const status = String(body.status || "").trim();
+  if (["Hadir", "Terlambat", "Digantikan"].indexOf(status) === -1) return { ok: false, message: "Status kehadiran tidak dikenali." };
+
+  const coachSheet = prepareCoachDataSheet(ss);
+  const info = buildCoachIndex(coachSheet).byEmail[email];
+  if (!info) return { ok: false, message: "Email kamu belum terdaftar sebagai coach." };
+
+  const classSheet = prepareClassDataSheet(ss);
+  const startR = CONFIG.DATA_START_ROW;
+  const vals = classSheet.getLastRow() >= startR
+    ? classSheet.getRange(startR, 1, classSheet.getLastRow() - startR + 1, 15).getDisplayValues() : [];
+  let rowIdx = -1;
+  for (let i = 0; i < vals.length; i++) {
+    if (String(vals[i][0] || "").trim() === slotId) { rowIdx = startR + i; break; }
+  }
+  if (rowIdx === -1) return { ok: false, message: "Sesi tidak ditemukan. Muat ulang halaman." };
+  const row = vals[rowIdx - startR];
+  const finalCoach = String(row[8] || "").trim();
+  const materi = normalizeMateri(row[5]);
+  if (!finalCoach) return { ok: false, message: "Sesi ini belum punya Coach Final dari HQ." };
+  if (!isSessionStarted(row[3], row[4])) return { ok: false, message: "Sesi ini belum dimulai, absen belum bisa dikirim." };
+
+  const isFinal = finalCoach.toLowerCase() === info.name.toLowerCase();
+  const alreadyBy = String(row[14] || "").trim().toLowerCase();
+  const alreadyDone = Boolean(String(row[11] || "").trim());
+  if (alreadyDone && alreadyBy !== email) return { ok: false, message: "Sesi ini sudah diabsen oleh " + (row[13] || "coach lain") + "." };
+  if (isFinal && status === "Digantikan") return { ok: false, message: "Kamu adalah Coach Final sesi ini. Pilih Hadir atau Terlambat." };
+  if (!isFinal) {
+    if (status !== "Digantikan") return { ok: false, message: "Untuk sesi coach lain, status harus Digantikan." };
+    if (info.validasi[materi] !== "oke") return { ok: false, message: "Bukti training " + materi + " kamu belum berstatus Oke, jadi belum bisa menggantikan." };
+  }
+
+  const tp = hpTimeParts(row[4]);
+  const start = String(body.jamMulai || tp.start || "").trim();
+  const end = String(body.jamSelesai || tp.end || "").trim();
+  if (start && end && end <= start) return { ok: false, message: "Jam selesai harus lebih akhir dari jam mulai." };
+
+  const photoUrl = savePhotoToDrive(CONFIG.CLASS_DRIVE_FOLDER_ID, body.photo,
+    [todayWibIso(), getBranchShortCode(row[1]), info.name, slotId]);
+  const note = (String(body.catatan || "").trim());
+  const catatan = (isFinal ? "" : "Menggantikan " + finalCoach + ". ") + (note || "-");
+  const nowWib = nowWibStr();
+
+  classSheet.getRange(rowIdx, 11, 1, 10).setValues([[
+    status, todayWibIso(), (start && end) ? start + " - " + end : (row[4] || "-"), info.name, info.email,
+    "-", "", "Oke", catatan, nowWib
+  ]]);
+  classSheet.getRange(rowIdx, 17).setFormula(makePhotoFormula(photoUrl));
+
+  return {
+    ok: true,
+    message: "Absen kelas tersimpan.",
+    photoUrl: photoUrl,
+    summary: { slotId: slotId, branch: row[1], dayDate: row[3], materi: materi, status: status, coach: info.name },
+    timestamp: nowWib
+  };
 }
