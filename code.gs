@@ -1712,7 +1712,7 @@ function writeCoachesToAllLead(coachSheet, slotsArg) {
       const jCell = table.getRange(startR + i, 10);
       const names = approvedNamesByRow[i] || [];
       if (names.length) jCell.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(names, true).setAllowInvalid(true).build());
-      else jCell.clearDataValidation();
+      else jCell.clearDataValidations();
     });
     result.tableRows = n;
 

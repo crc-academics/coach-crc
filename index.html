@@ -476,6 +476,25 @@
       color: #FFFFFF;
     }
 
+
+    .week-list { display: grid; gap: 10px; margin-top: 8px; }
+    .week-card { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: 14px; border: 2px solid #E3E1DA; background: #fff; }
+    .week-card input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--navy); flex: none; }
+    .week-card.is-checked { border-color: var(--navy); background: #EFF6FF; }
+    .week-card.is-off { opacity: .55; background: #F8F7F3; }
+    .week-card .wk-title { font-weight: 800; font-size: .9rem; color: var(--navy-ink); }
+    .week-card .wk-line { font-size: .82rem; color: var(--ink-2); margin-top: 2px; }
+    .week-card .wk-who { font-size: .78rem; color: var(--ink-3); margin-top: 4px; }
+    .train-list { display: grid; gap: 8px; margin: 10px 0 4px; }
+    .train-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid #E3E1DA; border-radius: 12px; background: #fff; }
+    .train-row .tr-main { min-width: 0; }
+    .train-row .tr-name { font-weight: 800; font-size: .88rem; }
+    .train-row .tr-sub { font-size: .78rem; color: var(--ink-3); }
+    .train-row .tr-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .sub-toggle { display: flex; gap: 8px; align-items: center; font-size: .88rem; margin: 2px 0 10px; }
+    .sub-toggle input { width: 18px; height: 18px; accent-color: var(--btn-orange, #C2410C); }
+    .abs-summary { border: 1px solid #E3E1DA; background: #FFFBEB; border-radius: 12px; padding: 10px 12px; font-size: .86rem; margin-bottom: 8px; line-height: 1.5; }
+    .hide-ident { display: none; }
     .slot-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -919,9 +938,7 @@
         </button>
       </nav>
 
-      <!-- Shared Coach Autocomplete Datalist (filled from SSOT 2 via GAS) -->
-      <datalist id="coachMasterList"></datalist>
-
+      
       <!-- ==================== TAB 1: FORM KETERSEDIAAN ==================== -->
       <div id="panel1" role="tabpanel" aria-labelledby="tabBtn1" class="tab-panel active">
         <div class="box c-navy">
@@ -930,7 +947,7 @@
               <h1>1. Ketersediaan Mengajar</h1>
               <span class="pill pill-dark c-navy">Draft ke Coach Data</span>
             </div>
-            <p>Pilih cabang dan sesi Holiday Program yang bersedia kamu pegang. Pilihanmu bisa diubah kapan saja sebelum jadwal dikunci. Jadwal dan jam mengikuti tabel <code>Jadwal Coach HP Dec-26</code>.</p>
+            <p>Pilih satu cabang dan satu track. Day 1 dan Day 2 dipegang coach yang sama, jadi kamu mencentang per minggu. Pilihanmu bisa diubah sebelum jadwal dikunci. Jadwal dan jam mengikuti tabel <code>Jadwal Coach HP Dec-26</code>.</p>
           </div>
 
           <form id="formAvail" class="inner" novalidate>
@@ -947,31 +964,37 @@
                 <span id="errAEmail" class="field-error">Masukkan email yang valid.</span>
               </div>
               <div class="field">
-                <label for="aPhone">No. HP / WhatsApp <span class="req">*</span></label>
-                <input id="aPhone" type="tel" class="control" autocomplete="tel" placeholder="08xxxxxxxxxx" required>
+                <label for="aPhone">No. HP / WhatsApp <span id="aPhoneReq" class="req">*</span></label>
+                <input id="aPhone" type="tel" class="control" autocomplete="tel" placeholder="08xxxxxxxxxx">
                 <span id="errAPhone" class="field-error">Nomor HP wajib diisi untuk kontak cabang.</span>
               </div>
             </div>
 
-            <div class="section-label">Pilih Cabang &amp; Sesi</div>
-            <div class="field">
-              <label>Filter Cabang</label>
-              <div id="branchFilterRow" class="filter-row"></div>
-            </div>
-            <div class="field">
-              <label>Filter Minggu</label>
-              <div id="weekFilterRow" class="filter-row"></div>
+            <div class="section-label">Pilih Cabang, Track &amp; Minggu</div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="aBranch">Cabang <span class="req">*</span></label>
+                <select id="aBranch" class="control"></select>
+                <span class="hint">Pilih satu cabang saja. Cabang yang belum punya coach akan diminta tim Academic.</span>
+              </div>
+              <div class="field">
+                <label>Track <span class="req">*</span></label>
+                <div class="filter-row" id="trackRow" role="radiogroup" aria-label="Track">
+                  <button type="button" class="filter-chip" data-track="B" role="radio" aria-checked="false">Builder</button>
+                  <button type="button" class="filter-chip" data-track="E" role="radio" aria-checked="false">Engineer</button>
+                </div>
+                <span class="hint">Satu track saja. Day 1 dan Day 2 otomatis jadi milikmu di tiap minggu yang dipilih.</span>
+              </div>
             </div>
 
             <div class="field">
-              <label>Daftar Sesi Tersedia <span class="req">*</span></label>
-              <span class="hint-top">Centang sesi yang bisa kamu isi. Sesi yang sudah kamu pilih sebelumnya langsung tercentang. Hapus centang untuk membatalkan.</span>
-              <div id="slotGrid" class="slot-grid"></div>
+              <label>Minggu yang Bisa Kamu Pegang <span class="req">*</span></label>
+              <div id="slotGrid" class="week-list"></div>
               <div class="slot-summary-bar">
-                <span id="slotSelectedCount">0 sesi dipilih</span>
+                <span id="slotSelectedCount">0 minggu dipilih</span>
                 <button type="button" id="btnClearSlots" class="btn btn-ghost btn-sm">Reset pilihan</button>
               </div>
-              <span id="errASlots" class="field-error">Pilih minimal 1 sesi Holiday Program.</span>
+              <span id="errASlots" class="field-error">Pilih cabang, track, dan minimal 1 minggu.</span>
             </div>
 
             <div class="field">
@@ -982,7 +1005,7 @@
             <div id="alertAvail" class="alert-box alert-danger" role="alert"></div>
 
             <div class="submit-bar">
-              <span class="hint" style="margin:0;">Status awal masuk sebagai Draft sampai training divalidasi Oke.</span>
+              <span class="hint" style="margin:0;">Coach Final ditentukan tim HQ setelah bukti training Oke.</span>
               <button type="submit" id="btnSubmitAvail" class="btn btn-navy">
                 <span class="spinner" aria-hidden="true"></span>
                 <span id="txtSubmitAvail">Simpan Ketersediaan</span>
@@ -1003,8 +1026,15 @@
             <p>Unggah foto robot hasil latihan ber-geotag per materi. Foto tersimpan ke Drive Training dan link-nya otomatis masuk ke <code>[Dec-26] - Coach Data</code> untuk validasi tim Academic.</p>
           </div>
 
+          <div class="inner" style="padding-bottom:0;">
+            <div class="section-label">Bukti yang Sudah Kamu Unggah</div>
+            <span class="hint-top">Satu bukti per materi berlaku untuk semua cabang. Kalau mau ganti foto, tekan tombolnya. Status kembali ke Menunggu sampai tim Academic cek ulang.</span>
+            <div id="trainList" class="train-list"></div>
+          </div>
+
           <form id="formTrain" class="inner" novalidate>
-            <div class="section-label">Identitas Coach</div>
+            <div class="section-label" id="trainFormLabel">Unggah atau Ganti Bukti</div>
+            <div class="hide-ident">
             <div class="grid-2">
               <div class="field">
                 <label for="tName">Nama Lengkap Coach <span class="req">*</span></label>
@@ -1016,6 +1046,7 @@
                 <input id="tEmail" type="email" class="control" placeholder="Terisi otomatis setelah masuk" readonly required>
                 <span id="errTEmail" class="field-error">Masukkan email yang valid.</span>
               </div>
+            </div>
             </div>
 
             <div class="section-label">Detail Materi Training</div>
@@ -1097,7 +1128,7 @@
             <div id="alertTrain" class="alert-box alert-danger" role="alert"></div>
 
             <div class="submit-bar">
-              <span class="hint" style="margin:0;">Target wajib lengkap 4/4 materi agar siap di-assign semua sesi.</span>
+              <span class="hint" style="margin:0;">Satu bukti per materi cukup untuk semua cabang.</span>
               <button type="submit" id="btnSubmitTrain" class="btn btn-green">
                 <span class="spinner" aria-hidden="true"></span>
                 <span id="txtSubmitTrain">Kirim Bukti Training</span>
@@ -1113,69 +1144,44 @@
           <div class="form-hero">
             <div class="form-hero-top">
               <h1>3. Absen Kelas Holiday Program</h1>
-              <span class="pill pill-dark c-orange">Validasi Otomatis</span>
+              <span class="pill pill-dark c-orange">Pilih Sesi · Foto</span>
             </div>
-            <p><strong>PASTIKAN YANG TERISI SUDAH BENAR.</strong> Absen hanya bisa dikirim jika bukti training materi terkait sudah divalidasi <strong>Oke</strong> di <code>[Dec-26] - Coach Data</code>.</p>
+            <p>Pilih sesi dari daftar, cek jam aktual, lalu unggah foto ber-geotag. Tidak perlu mengetik data kelas.</p>
           </div>
 
           <form id="absenForm" class="inner" novalidate>
-            <div class="section-label">1. Identitas Coach</div>
+            <div class="section-label">1. Pilih Sesi</div>
             <div class="field">
-              <label for="coachName">Nama Lengkap Coach Champs <span class="req">*</span></label>
-              <span class="hint-top">Contoh: Saridevi Suci Saraswati</span>
-              <input id="coachName" name="coachName" type="text" list="coachMasterList" class="control" autocomplete="name" placeholder="Masukkan nama lengkap" required>
-              <span id="errCoachName" class="field-error">Nama lengkap wajib diisi.</span>
+              <label for="absSession">Sesi Kelas <span class="req">*</span></label>
+              <span class="hint-top">Hanya sesi yang sudah ditetapkan HQ dan sudah dimulai yang muncul di sini.</span>
+              <select id="absSession" class="control" required></select>
+              <span id="errAbsSession" class="field-error">Pilih sesi kelas.</span>
             </div>
-            <div class="field">
-              <label for="coachEmail">Email Coach Champs <span class="req">*</span></label>
-              <input id="coachEmail" name="coachEmail" type="email" class="control" autocomplete="email" placeholder="nama@ruangguru.com" required>
-              <span id="errCoachEmail" class="field-error">Masukkan alamat email yang valid.</span>
-            </div>
+            <label class="sub-toggle"><input type="checkbox" id="absSub"> <span>Saya menggantikan coach lain</span></label>
+            <div id="absSummary" class="abs-summary" style="display:none;"></div>
 
-            <div class="section-label">2. Jadwal &amp; Detail Kelas</div>
-            <div class="field">
-              <label for="sessionDate">Tanggal Sesi Kelas <span class="req">*</span></label>
-              <input id="sessionDate" name="sessionDate" type="date" class="control" required>
-              <span id="errSessionDate" class="field-error">Tanggal sesi kelas wajib dipilih.</span>
-            </div>
-
+            <div class="section-label">2. Detail Kehadiran</div>
             <div class="grid-2">
               <div class="field">
-                <label for="startTime">Start Time <span class="req">*</span></label>
-                <input id="startTime" name="startTime" type="time" class="control" required>
+                <label for="absStatus">Status <span class="req">*</span></label>
+                <select id="absStatus" class="control" required></select>
+              </div>
+              <div class="field">
+                <label for="absNote">Catatan (opsional)</label>
+                <input id="absNote" type="text" class="control" placeholder="Contoh: macet, mulai 10 menit lebih lambat">
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="startTime">Jam Mulai Aktual <span class="req">*</span></label>
+                <input id="startTime" type="time" class="control" required>
                 <span id="errStartTime" class="field-error">Jam mulai wajib diisi.</span>
               </div>
               <div class="field">
-                <label for="endTime">End Time <span class="req">*</span></label>
-                <input id="endTime" name="endTime" type="time" class="control" required>
+                <label for="endTime">Jam Selesai Aktual <span class="req">*</span></label>
+                <input id="endTime" type="time" class="control" required>
                 <span id="errEndTime" class="field-error">Jam selesai harus lebih akhir dari jam mulai.</span>
               </div>
-            </div>
-
-            <div class="field">
-              <label for="komponenKelas">Komponen Kelas <span class="req">*</span></label>
-              <select id="komponenKelas" name="komponenKelas" class="control" required>
-                <option value="">-- Pilih Komponen Kelas Holiday Program --</option>
-                <option value="Builder Day 1">Builder Day 1</option>
-                <option value="Builder Day 2">Builder Day 2</option>
-                <option value="Engineer Day 1">Engineer Day 1</option>
-                <option value="Engineer Day 2">Engineer Day 2</option>
-              </select>
-              <div id="liveGateInline" class="gate-status-inline"></div>
-              <span id="errKomponen" class="field-error">Komponen kelas wajib dipilih.</span>
-            </div>
-
-            <div class="field">
-              <label for="namaCabang">Nama Cabang <span class="req">*</span></label>
-              <select id="namaCabang" name="namaCabang" class="control" required></select>
-              <span id="errCabang" class="field-error">Nama cabang wajib dipilih.</span>
-            </div>
-
-            <div class="field">
-              <label for="kodeKelas">Kode Kelas <span class="req">*</span></label>
-              <span class="hint-top">Isi dengan <strong>0</strong> jika <strong>TRIAL CLASS</strong></span>
-              <input id="kodeKelas" name="kodeKelas" type="text" class="control" placeholder="Contoh: HP-BD1-001 atau 0" required>
-              <span id="errKodeKelas" class="field-error">Kode kelas wajib diisi (isi 0 jika Trial Class).</span>
             </div>
 
             <div class="section-label">3. Bukti Foto Kelas</div>
@@ -1225,26 +1231,12 @@
               <span id="errPhoto" class="field-error">Bukti foto kelas ber-geotag wajib diunggah (maks 10 MB).</span>
             </div>
 
-            <!-- Soft Gate: muncul otomatis jika cabang/sesi beda dengan Coach Final / Draft -->
-            <div id="softGateBox" class="soft-gate-box">
-              <div class="field">
-                <label for="alasanBeda">Alasan Beda Jadwal <span class="req">*</span></label>
-                <span class="hint-top" id="softGateMsg">Cabang atau sesi ini berbeda dari jadwal Draft/Coach Final kamu. Tulis alasannya supaya tim Academic langsung tahu.</span>
-                <textarea id="alasanBeda" class="control" placeholder="Contoh: Menggantikan Coach X yang berhalangan hadir atas arahan tim Academic"></textarea>
-                <span id="errAlasanBeda" class="field-error">Alasan beda jadwal wajib diisi sebelum mengirim.</span>
-              </div>
-            </div>
-
-            <!-- Hard Gate / Server Error -->
             <div id="formAlert" class="alert-box alert-danger" role="alert">
               <div id="formAlertMsg"></div>
-              <div id="formAlertActions" class="alert-actions" style="display:none;">
-                <button type="button" id="btnGoTrainingFromGate" class="btn btn-green btn-sm">Upload Bukti Training Sekarang</button>
-              </div>
             </div>
 
             <div class="submit-bar">
-              <button type="button" id="btnResetForm" class="btn btn-ghost">Bersihkan sesi</button>
+              <button type="button" id="btnResetForm" class="btn btn-ghost">Bersihkan</button>
               <button type="submit" id="btnSubmit" class="btn btn-orange">
                 <span class="spinner" aria-hidden="true"></span>
                 <span id="btnSubmitText">Kirim Absen Kelas</span>
@@ -1346,6 +1338,9 @@
       filterBranch: "ALL",
       filterWeek: "ALL",
       selectedSlotIds: new Set(),
+      availCode: "",
+      availTrack: "",
+      myClasses: { mine: [], substitute: [] },
       trainPhoto: null,
       classPhoto: null,
       softGateRequired: false,
@@ -1422,6 +1417,8 @@
         panel.classList.toggle("active", isSel);
       });
       window.scrollTo({ top: 0, behavior: "smooth" });
+      if (state.activeTab === "3") loadMyClasses();
+      if (state.activeTab === "2") renderTrainingList();
     }
 
     document.querySelectorAll(".tab-btn").forEach((btn) => {
@@ -1430,23 +1427,19 @@
 
     function applyIdentityAcrossForms(idObj) {
       if (idObj && idObj.name) {
-        ["aName", "tName", "coachName"].forEach((id) => { if ($(id)) $(id).value = idObj.name; });
-        ["aEmail", "tEmail", "coachEmail"].forEach((id) => { if ($(id)) $(id).value = idObj.email || ""; });
+        ["aName", "tName"].forEach((id) => { if ($(id)) $(id).value = idObj.name; });
+        ["aEmail", "tEmail"].forEach((id) => { if ($(id)) $(id).value = idObj.email || ""; });
         if ($("aPhone") && idObj.phone) $("aPhone").value = idObj.phone;
         $("stripAvatar").textContent = getInitials(idObj.name);
         $("stripName").textContent = idObj.name;
         $("stripEmail").textContent = [idObj.email, idObj.phone].filter(Boolean).join(" · ");
         $("activeCoachStrip").style.display = "block";
         if (idObj.branch) {
-          ["tCabang", "namaCabang"].forEach((selId) => {
-            const sel = $(selId);
-            if (sel && Array.from(sel.options).some((o) => o.value === idObj.branch)) {
-              sel.value = idObj.branch;
-            }
-          });
+          const sel = $("tCabang");
+          if (sel && Array.from(sel.options).some((o) => o.value === idObj.branch)) sel.value = idObj.branch;
         }
       } else {
-        ["aName", "tName", "coachName", "aEmail", "tEmail", "coachEmail", "aPhone"].forEach((id) => {
+        ["aName", "tName", "aEmail", "tEmail", "aPhone"].forEach((id) => {
           if ($(id)) $(id).value = "";
         });
         $("activeCoachStrip").style.display = "none";
@@ -1466,30 +1459,11 @@
         el.className = "pill " + (st === "oke" ? "pill-ok" : (st === "menunggu" ? "pill-wait" : "pill-miss"));
         el.textContent = `${label}: ${st === "oke" ? "Oke" : (st === "menunggu" ? "Menunggu" : "Belum")}`;
       });
-      updateInlineAbsenGate();
-    }
-
-    function updateInlineAbsenGate() {
-      const box = $("liveGateInline");
-      const materi = $("komponenKelas").value;
-      if (!materi || !state.coachStatus || !GAS_WEB_APP_URL) {
-        box.className = "gate-status-inline";
-        box.innerHTML = "";
-        return;
-      }
-      const st = (state.coachStatus.validasi && state.coachStatus.validasi[materi]) || "belum";
-      if (st === "oke") {
-        box.className = "gate-status-inline show ok";
-        box.innerHTML = `<span>Training ${materi} sudah divalidasi <strong>Oke</strong>. Kamu bisa submit absen kelas ini.</span>`;
-      } else {
-        box.className = "gate-status-inline show blocked";
-        const label = st === "menunggu" ? "masih Menunggu Validasi tim Academic" : "belum diunggah";
-        box.innerHTML = `<span>Training ${materi} ${label}. Absen tidak bisa dikirim sebelum statusnya Oke.</span>`;
-      }
+      renderTrainingList();
     }
 
     function populateBranchSelects(branches) {
-      ["tCabang", "namaCabang"].forEach((selId) => {
+      ["tCabang"].forEach((selId) => {
         const sel = $(selId);
         const prev = sel.value;
         sel.innerHTML = '<option value="">-- Pilih Nama Cabang --</option>';
@@ -1503,82 +1477,139 @@
       });
     }
 
+    const TRACK_NAME = { B: "Builder", E: "Engineer" };
+    const MATERI_LIST = ["Builder Day 1", "Builder Day 2", "Engineer Day 1", "Engineer Day 2"];
+
+    function parseSlotId(id) {
+      const m = /^HP-W(\d)-([A-Z]{3})-([BE])D([12])$/.exec(String(id || ""));
+      return m ? { week: +m[1], code: m[2], track: m[3], day: +m[4] } : null;
+    }
+    function slotUnset(s) {
+      return !s || !s.dayDate || s.dayDate === "-" || /belum/i.test(s.time || "");
+    }
+    function availBranchCodes() {
+      const map = {};
+      state.slots.forEach((s) => { const p = parseSlotId(s.slotId); if (p) map[p.code] = s.branch; });
+      return map;
+    }
+    function syncAvailFromSelection() {
+      const first = Array.from(state.selectedSlotIds).map(parseSlotId).filter(Boolean)[0];
+      if (first) { state.availCode = first.code; state.availTrack = first.track; }
+    }
+    function selectedWeeks() {
+      const w = new Set();
+      state.selectedSlotIds.forEach((id) => { const p = parseSlotId(id); if (p) w.add(p.week); });
+      return w;
+    }
+
     function renderSlotFiltersAndGrid() {
-      const branches = state.branches.length ? state.branches : Array.from(new Set(state.slots.map((s) => s.branch)));
-      const weeks = Array.from(new Set(state.slots.map((s) => s.week)));
-
-      const bRow = $("branchFilterRow");
-      bRow.innerHTML = "";
-      [["ALL", "Semua Cabang"], ...branches.map((b) => [b, b])].forEach(([val, lbl]) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "filter-chip" + (state.filterBranch === val ? " active" : "");
-        btn.textContent = lbl;
-        btn.addEventListener("click", () => {
-          state.filterBranch = val;
-          renderSlotFiltersAndGrid();
-        });
-        bRow.appendChild(btn);
+      const codes = availBranchCodes();
+      const sel = $("aBranch");
+      sel.innerHTML = '<option value="">-- Pilih Cabang --</option>';
+      Object.keys(codes).forEach((c) => {
+        const o = document.createElement("option");
+        o.value = c; o.textContent = codes[c];
+        sel.appendChild(o);
       });
-
-      const wRow = $("weekFilterRow");
-      wRow.innerHTML = "";
-      [["ALL", "Semua Minggu"], ...weeks.map((w) => [w, w])].forEach(([val, lbl]) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "filter-chip" + (state.filterWeek === val ? " active" : "");
-        btn.textContent = lbl;
-        btn.addEventListener("click", () => {
-          state.filterWeek = val;
-          renderSlotFiltersAndGrid();
-        });
-        wRow.appendChild(btn);
-      });
-
-      const filtered = state.slots.filter((s) => {
-        const okB = state.filterBranch === "ALL" || s.branch === state.filterBranch;
-        const okW = state.filterWeek === "ALL" || s.week === state.filterWeek;
-        return okB && okW;
+      sel.value = state.availCode || "";
+      document.querySelectorAll("#trackRow .filter-chip").forEach((b) => {
+        const on = b.dataset.track === state.availTrack;
+        b.classList.toggle("active", on);
+        b.setAttribute("aria-checked", on ? "true" : "false");
       });
 
       const grid = $("slotGrid");
       grid.innerHTML = "";
-      if (!filtered.length) {
-        grid.innerHTML = '<div style="grid-column:1/-1;padding:16px;text-align:center;color:var(--ink-3);font-size:0.86rem;">Belum ada sesi pada filter ini.</div>';
-      } else {
-        filtered.forEach((s) => {
-          const checked = state.selectedSlotIds.has(s.slotId);
-          const card = document.createElement("label");
-          card.className = "slot-card" + (checked ? " is-checked" : "");
-          const cb = document.createElement("input");
-          cb.type = "checkbox";
-          cb.checked = checked;
-          cb.addEventListener("change", () => {
-            if (cb.checked) state.selectedSlotIds.add(s.slotId);
-            else state.selectedSlotIds.delete(s.slotId);
-            card.classList.toggle("is-checked", cb.checked);
-            $("slotSelectedCount").textContent = `${state.selectedSlotIds.size} sesi dipilih`;
-            clearFieldError("slotGrid", "errASlots");
-          });
-
-          const body = document.createElement("div");
-          body.className = "slot-body";
-          const whoText = s.finalCoach
-            ? `<strong>Final:</strong> ${s.finalCoach}`
-            : (s.draft ? `<strong>Draft:</strong> ${s.draft}` : "Belum ada pendaftar");
-          body.innerHTML = `
-            <div class="slot-top">
-              <span class="slot-title">${s.materi}</span>
-              <span class="pill pill-soft c-navy" style="padding:2px 8px;font-size:0.7rem;">${s.branch}</span>
-            </div>
-            <div class="slot-meta">${s.week} · ${s.dayDate} · ${s.time}</div>
-            <div class="slot-who">${whoText}</div>
-          `;
-          card.append(cb, body);
-          grid.appendChild(card);
-        });
+      if (!state.availCode || !state.availTrack) {
+        grid.innerHTML = '<div style="padding:14px;color:var(--ink-3);font-size:0.86rem;">Pilih cabang dan track dulu, nanti daftar minggunya muncul di sini.</div>';
+        $("slotSelectedCount").textContent = "0 minggu dipilih";
+        return;
       }
-      $("slotSelectedCount").textContent = `${state.selectedSlotIds.size} sesi dipilih`;
+      const weeks = selectedWeeks();
+      [1, 2, 3].forEach((w) => {
+        const d1 = state.slots.find((s) => s.slotId === `HP-W${w}-${state.availCode}-${state.availTrack}D1`);
+        const d2 = state.slots.find((s) => s.slotId === `HP-W${w}-${state.availCode}-${state.availTrack}D2`);
+        const off = slotUnset(d1) || slotUnset(d2);
+        const checked = weeks.has(w) && !off;
+        const card = document.createElement("label");
+        card.className = "week-card" + (checked ? " is-checked" : "") + (off ? " is-off" : "");
+        const cb = document.createElement("input");
+        cb.type = "checkbox"; cb.checked = checked; cb.disabled = off;
+        cb.addEventListener("change", () => {
+          [d1, d2].forEach((s) => { if (cb.checked) state.selectedSlotIds.add(s.slotId); else state.selectedSlotIds.delete(s.slotId); });
+          card.classList.toggle("is-checked", cb.checked);
+          $("slotSelectedCount").textContent = `${selectedWeeks().size} minggu dipilih`;
+          clearFieldError("slotGrid", "errASlots");
+        });
+        const body = document.createElement("div");
+        const line = (s, n) => s ? `Day ${n}: ${slotUnset(s) ? "jadwal belum diatur SA" : s.dayDate + " · " + s.time}` : `Day ${n}: -`;
+        const who = [d1, d2].map((s) => s && (s.finalCoach || "")).filter(Boolean)[0];
+        const reg = (d1 && d1.draft) ? d1.draft : "";
+        const whoTxt = off ? "Belum bisa dipilih" : (who ? `Coach Final: ${who}` : (reg ? `Sudah mendaftar: ${reg}` : "Belum ada pendaftar"));
+        body.innerHTML = `<div class="wk-title"></div><div class="wk-line"></div><div class="wk-line"></div><div class="wk-who"></div>`;
+        const t = body.children;
+        t[0].textContent = (d1 && d1.week) || `Week ${w}`;
+        t[1].textContent = line(d1, 1);
+        t[2].textContent = line(d2, 2);
+        t[3].textContent = whoTxt;
+        card.append(cb, body);
+        grid.appendChild(card);
+      });
+      $("slotSelectedCount").textContent = `${selectedWeeks().size} minggu dipilih`;
+    }
+
+    $("aBranch").addEventListener("change", (e) => {
+      if (e.target.value !== state.availCode) state.selectedSlotIds = new Set();
+      state.availCode = e.target.value;
+      renderSlotFiltersAndGrid();
+    });
+    document.querySelectorAll("#trackRow .filter-chip").forEach((b) => {
+      b.addEventListener("click", () => {
+        if (b.dataset.track !== state.availTrack) state.selectedSlotIds = new Set();
+        state.availTrack = b.dataset.track;
+        renderSlotFiltersAndGrid();
+      });
+    });
+
+    function renderTrainingList() {
+      const box = $("trainList");
+      if (!box) return;
+      box.innerHTML = "";
+      const st = state.coachStatus;
+      if (!st) return;
+      MATERI_LIST.forEach((m) => {
+        const v = (st.validasi && st.validasi[m]) || "belum";
+        const tr = st.training && st.training[m];
+        const row = document.createElement("div");
+        row.className = "train-row";
+        const pillCls = v === "oke" ? "pill-ok" : (v === "menunggu" ? "pill-wait" : "pill-miss");
+        const pillTxt = v === "oke" ? "Oke" : (v === "menunggu" ? "Menunggu" : (v === "revisi" ? "Revisi" : "Belum"));
+        row.innerHTML = '<div class="tr-main"><div class="tr-name"></div><div class="tr-sub"></div></div><div class="tr-actions"><span class="pill"></span></div>';
+        row.querySelector(".tr-name").textContent = m;
+        row.querySelector(".tr-sub").textContent = tr ? `Diunggah ${tr.uploadedAt || "-"} · latihan di ${tr.cabang || "-"}` : "Belum ada foto";
+        const pill = row.querySelector(".pill");
+        pill.className = "pill " + (v === "revisi" ? "pill-wait" : pillCls);
+        pill.textContent = pillTxt;
+        const act = row.querySelector(".tr-actions");
+        if (tr && tr.photoUrl) {
+          const a = document.createElement("a");
+          a.href = String(tr.photoUrl).replace(/^=HYPERLINK\("([^"]+)".*$/i, "$1");
+          a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = "Lihat foto";
+          a.className = "btn btn-ghost btn-sm";
+          act.prepend(a);
+        }
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "btn btn-ghost btn-sm";
+        b.textContent = tr ? "Ganti foto" : "Unggah";
+        b.addEventListener("click", () => {
+          if (tr && v === "oke" && !confirm("Materi ini sudah Oke. Kalau fotonya diganti, statusnya kembali ke Menunggu. Lanjut ganti?")) return;
+          $("tMateri").value = m;
+          clearFieldError("tMateri", "errTMateri");
+          $("formTrain").scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+        act.appendChild(b);
+        box.appendChild(row);
+      });
     }
 
     async function loadBootstrapFromGAS() {
@@ -1593,40 +1624,27 @@
         if (!data || !data.ok) return;
         if (Array.isArray(data.slots) && data.slots.length) state.slots = data.slots;
         if (Array.isArray(data.branches) && data.branches.length) state.branches = data.branches;
-        if (Array.isArray(data.coaches)) {
-          state.coaches = data.coaches;
-          const dl = $("coachMasterList");
-          dl.innerHTML = "";
-          data.coaches.forEach((c) => {
-            const opt = document.createElement("option");
-            opt.value = c.name;
-            dl.appendChild(opt);
-          });
-        }
         if (data.coachStatus) {
           state.coachStatus = data.coachStatus;
           renderTrainingBadges(data.coachStatus);
           if (Array.isArray(data.coachStatus.availableSlots)) {
             state.selectedSlotIds = new Set(data.coachStatus.availableSlots);
+            syncAvailFromSelection();
           }
+          applyPhoneHint(data.coachStatus);
         }
         populateBranchSelects(state.branches.length ? state.branches : Array.from(new Set(state.slots.map((s) => s.branch))));
         renderSlotFiltersAndGrid();
+        renderTrainingList();
       } catch (_) {}
     }
 
-    // Auto-fill email & phone when coach selects their name from SSOT 2 datalist
-    ["aName", "tName", "coachName"].forEach((inputId) => {
-      $(inputId).addEventListener("change", (e) => {
-        const val = e.target.value.trim().toLowerCase();
-        const found = state.coaches.find((c) => c.name.toLowerCase() === val);
-        if (found) {
-          if (found.email) ["aEmail", "tEmail", "coachEmail"].forEach((id) => { $(id).value = found.email; });
-          if (found.phone && $("aPhone")) $("aPhone").value = found.phone;
-          showToast("Email & No. HP diisi otomatis dari Master Coach.");
-        }
-      });
-    });
+    function applyPhoneHint(st) {
+      if (!st) return;
+      const has = Boolean(st.hasPhone);
+      $("aPhone").placeholder = has ? `${st.phoneMasked} (tersimpan, isi untuk mengganti)` : "08xxxxxxxxxx";
+      $("aPhoneReq").style.display = has ? "none" : "";
+    }
 
     /* ================= PHOTO UPLOAD HELPER (SHARED FOR FORM 2 & FORM 3) ================= */
     function formatBytes(bytes) {
@@ -1791,8 +1809,9 @@
       let ok = true;
       if (!nama) { setFieldError("aName", "errAName"); ok = false; } else clearFieldError("aName", "errAName");
       if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setFieldError("aEmail", "errAEmail"); ok = false; } else clearFieldError("aEmail", "errAEmail");
-      if (!phone) { setFieldError("aPhone", "errAPhone"); ok = false; } else clearFieldError("aPhone", "errAPhone");
-      if (!state.selectedSlotIds.size) { setFieldError("slotGrid", "errASlots"); ok = false; } else clearFieldError("slotGrid", "errASlots");
+      const phoneOptional = state.coachStatus && state.coachStatus.hasPhone;
+      if (!phone && !phoneOptional) { setFieldError("aPhone", "errAPhone"); ok = false; } else clearFieldError("aPhone", "errAPhone");
+      if (!state.availCode || !state.availTrack || !state.selectedSlotIds.size) { setFieldError("slotGrid", "errASlots"); ok = false; } else clearFieldError("slotGrid", "errASlots");
       if (!ok) return;
 
       const selectedSlots = state.slots.filter((s) => state.selectedSlotIds.has(s.slotId));
@@ -1831,11 +1850,12 @@
         loadBootstrapFromGAS();
         showReceipt(
           "Ketersediaan tersimpan",
-          "Pilihanmu sudah masuk ke tabel Jadwal Coach HP Dec-26 sebagai Draft. Kamu bisa kembali dan mengubahnya kapan saja. Lanjutkan upload bukti training agar namamu masuk daftar coach lolos.",
+          "Pilihanmu sudah masuk ke tabel Jadwal Coach HP Dec-26. Kamu bisa kembali dan mengubahnya kapan saja. Lanjutkan upload bukti training agar HQ bisa menetapkanmu.",
           [
             ["Nama Coach", nama],
-            ["No. HP", phone],
-            ["Jumlah Sesi Diajukan", `${selectedSlots.length} sesi`],
+            ["No. HP", phone || (state.coachStatus && state.coachStatus.phoneMasked) || "-"],
+            ["Track", TRACK_NAME[state.availTrack]],
+            ["Minggu", Array.from(selectedWeeks()).sort().map((w) => "Week " + w).join(", ")],
             ["Cabang", Array.from(new Set(selectedSlots.map((s) => s.branch))).join(", ")]
           ],
           null,
@@ -1936,137 +1956,131 @@
       }
     });
 
-    /* ================= SUBMIT FORM 3: ABSEN KELAS (HARD + SOFT GATE) ================= */
-    $("komponenKelas").addEventListener("change", () => {
-      clearFieldError("komponenKelas", "errKomponen");
-      updateInlineAbsenGate();
-    });
+    /* ================= FORM 3: ABSEN KELAS (PILIH SESI) ================= */
+    function timePartsFromRange(t) {
+      const m = String(t || "").match(/(\d{1,2})[.:](\d{2})\s*-\s*(\d{1,2})[.:](\d{2})/);
+      if (!m) return { start: "", end: "" };
+      const f = (h, mi) => String(h).padStart(2, "0") + ":" + mi;
+      return { start: f(m[1], m[2]), end: f(m[3], m[4]) };
+    }
+    function sessionLabel(it) {
+      return `${it.dayDate} · ${it.time} · ${it.materi} · ${it.branch}${it.done ? " (sudah diabsen)" : ""}`;
+    }
+    function currentAbsList() {
+      return $("absSub").checked ? state.myClasses.substitute : state.myClasses.mine;
+    }
+    function currentAbsItem() {
+      const id = $("absSession").value;
+      return currentAbsList().find((x) => x.slotId === id) || null;
+    }
 
-    $("btnGoTrainingFromGate").addEventListener("click", () => {
-      if (state.blockedMateri) $("tMateri").value = state.blockedMateri;
-      switchTab("2");
-      showToast("Silakan unggah bukti training terlebih dahulu.");
-    });
+    async function loadMyClasses() {
+      const st = state.coachStatus;
+      if (!st || !GAS_WEB_APP_URL) { renderAbsenSessions(); return; }
+      try {
+        const res = await fetch(`${GAS_WEB_APP_URL}?action=myClasses&email=${encodeURIComponent(st.email)}`);
+        const data = await res.json();
+        if (data && data.ok) state.myClasses = { mine: data.mine || [], substitute: data.substitute || [] };
+      } catch (_) {}
+      renderAbsenSessions();
+    }
+
+    function renderAbsenSessions() {
+      const sel = $("absSession");
+      const list = currentAbsList();
+      const sub = $("absSub").checked;
+      sel.innerHTML = "";
+      const ph = document.createElement("option");
+      ph.value = "";
+      ph.textContent = list.length ? "-- Pilih sesi --" : (sub ? "Belum ada sesi coach lain yang bisa kamu gantikan" : "Belum ada sesi yang bisa diabsen");
+      sel.appendChild(ph);
+      list.forEach((it) => {
+        const o = document.createElement("option");
+        o.value = it.slotId;
+        o.textContent = sessionLabel(it) + (sub ? ` · Coach: ${it.finalCoach}` : "");
+        sel.appendChild(o);
+      });
+      const stSel = $("absStatus");
+      stSel.innerHTML = (sub ? ["Digantikan"] : ["Hadir", "Terlambat"]).map((x) => `<option value="${x}">${sub ? "Menggantikan coach lain" : x}</option>`).join("");
+      onAbsSessionChange();
+    }
+
+    function onAbsSessionChange() {
+      const it = currentAbsItem();
+      const box = $("absSummary");
+      if (!it) { box.style.display = "none"; return; }
+      const tp = timePartsFromRange(it.time);
+      $("startTime").value = tp.start;
+      $("endTime").value = tp.end;
+      box.style.display = "block";
+      box.textContent = `${it.branch} · ${it.materi} · ${it.dayDate} · jadwal ${it.time}. Coach Final: ${it.finalCoach}.` + (it.done ? " Sesi ini sudah pernah kamu absen, mengirim lagi akan memperbarui datanya." : "");
+      clearFieldError("absSession", "errAbsSession");
+    }
+    $("absSession").addEventListener("change", onAbsSessionChange);
+    $("absSub").addEventListener("change", renderAbsenSessions);
 
     function resetAbsenSession() {
-      $("sessionDate").value = getTodayISO();
-      $("startTime").value = "";
-      $("endTime").value = "";
-      $("komponenKelas").value = "";
-      $("kodeKelas").value = "";
-      $("alasanBeda").value = "";
-      state.softGateRequired = false;
-      $("softGateBox").classList.remove("show");
+      $("absSub").checked = false;
+      $("absNote").value = "";
       $("formAlert").classList.remove("show");
-      $("liveGateInline").className = "gate-status-inline";
       $("btnRemovePhoto").click();
+      renderAbsenSessions();
     }
 
     $("btnResetForm").addEventListener("click", () => {
       resetAbsenSession();
-      showToast("Isian sesi absen dibersihkan.");
+      showToast("Isian absen dibersihkan.");
     });
 
     $("absenForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       $("formAlert").classList.remove("show");
-      $("formAlertActions").style.display = "none";
-
-      const nama = $("coachName").value.trim();
-      const email = $("coachEmail").value.trim();
-      const tgl = $("sessionDate").value;
+      const st = state.coachStatus;
+      const it = currentAbsItem();
       const start = $("startTime").value;
       const end = $("endTime").value;
-      const komponen = $("komponenKelas").value;
-      const cabang = $("namaCabang").value;
-      const kode = $("kodeKelas").value.trim();
-
       let ok = true;
-      if (!nama) { setFieldError("coachName", "errCoachName"); ok = false; } else clearFieldError("coachName", "errCoachName");
-      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setFieldError("coachEmail", "errCoachEmail"); ok = false; } else clearFieldError("coachEmail", "errCoachEmail");
-      if (!tgl) { setFieldError("sessionDate", "errSessionDate"); ok = false; } else clearFieldError("sessionDate", "errSessionDate");
+      if (!st) { $("formAlertMsg").textContent = "Masuk dulu dengan email coach."; $("formAlert").classList.add("show"); return; }
+      if (!it) { setFieldError("absSession", "errAbsSession"); ok = false; } else clearFieldError("absSession", "errAbsSession");
       if (!start) { setFieldError("startTime", "errStartTime"); ok = false; } else clearFieldError("startTime", "errStartTime");
       if (!end || (start && end <= start)) { setFieldError("endTime", "errEndTime"); ok = false; } else clearFieldError("endTime", "errEndTime");
-      if (!komponen) { setFieldError("komponenKelas", "errKomponen"); ok = false; } else clearFieldError("komponenKelas", "errKomponen");
-      if (!cabang) { setFieldError("namaCabang", "errCabang"); ok = false; } else clearFieldError("namaCabang", "errCabang");
-      if (!kode) { setFieldError("kodeKelas", "errKodeKelas"); ok = false; } else clearFieldError("kodeKelas", "errKodeKelas");
       if (!state.classPhoto) { setFieldError("uploadZone", "errPhoto"); ok = false; } else clearFieldError("uploadZone", "errPhoto");
-      if (state.softGateRequired && !$("alasanBeda").value.trim()) { setFieldError("alasanBeda", "errAlasanBeda"); ok = false; } else clearFieldError("alasanBeda", "errAlasanBeda");
       if (!ok) return;
-
-      saveIdentity(nama, email, $("aPhone").value.trim(), cabang);
-
-      if (!GAS_WEB_APP_URL) {
-        $("formAlertMsg").textContent = "URL GAS belum diatur. Deploy code.gs lalu tempel URL-nya ke DEFAULT_GAS_WEB_APP_URL di index.html.";
-        $("formAlert").classList.add("show");
-        return;
-      }
 
       const btn = $("btnSubmit");
       btn.disabled = true; btn.classList.add("is-loading");
-      $("btnSubmitText").textContent = "Memvalidasi & mengirim absen...";
+      $("btnSubmitText").textContent = "Mengirim absen...";
       try {
         const res = await fetch(GAS_WEB_APP_URL, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify({
             action: "submitAbsen",
-            tanggalSesi: tgl,
-            startTime: start,
-            endTime: end,
-            namaCoach: nama,
-            emailCoach: email,
-            komponenKelas: komponen,
-            namaCabang: cabang,
-            kodeKelas: kode,
-            alasanBedaJadwal: $("alasanBeda").value.trim(),
-            photo: {
-              fileName: state.classPhoto.name,
-              mimeType: state.classPhoto.mimeType,
-              base64: state.classPhoto.base64
-            }
+            slotId: it.slotId,
+            emailCoach: st.email,
+            status: $("absStatus").value,
+            jamMulai: start,
+            jamSelesai: end,
+            catatan: $("absNote").value.trim(),
+            photo: { fileName: state.classPhoto.name, mimeType: state.classPhoto.mimeType, base64: state.classPhoto.base64 }
           })
         });
         const data = await res.json();
         if (!data || !data.ok) {
-          if (data && data.hardGateBlocked) {
-            state.blockedMateri = data.materi || komponen;
-            $("formAlertMsg").textContent = data.message;
-            $("formAlertActions").style.display = "block";
-            $("formAlert").classList.add("show");
-            return;
-          }
-          if (data && data.needsReason) {
-            state.softGateRequired = true;
-            if (data.message) $("softGateMsg").textContent = data.message;
-            $("softGateBox").classList.add("show");
-            $("alasanBeda").focus();
-            showToast("Sesi berbeda dari jadwal. Isi alasan dulu lalu kirim ulang.");
-            return;
-          }
           $("formAlertMsg").textContent = (data && data.message) || "Gagal menyimpan absen kelas.";
           $("formAlert").classList.add("show");
           return;
         }
-
         state.lastFormSubmitted = "3";
+        const summary = [
+          ["Sesi", `${it.dayDate} · ${it.time}`],
+          ["Kelas", `${it.materi} · ${it.branch}`],
+          ["Status", $("absStatus").value],
+          ["Jam Aktual", `${start} - ${end}`]
+        ];
         resetAbsenSession();
-        showReceipt(
-          "Absen kelas berhasil tercatat!",
-          "Data sudah masuk ke [Dec-26] - Class Data dan foto tersimpan di Drive.",
-          [
-            ["Tanggal Sesi", tgl],
-            ["Waktu", `${start} - ${end}`],
-            ["Nama Coach", nama],
-            ["Komponen Kelas", komponen],
-            ["Nama Cabang", cabang],
-            ["Kode Kelas", kode],
-            ["Status Validasi", data.statusValidasi || "Oke · Sesuai"]
-          ],
-          data.photoUrl,
-          "3",
-          "Isi Absen Sesi Lainnya"
-        );
+        loadMyClasses();
+        showReceipt("Absen kelas tercatat!", "Data masuk ke [Dec-26] - Class Data dan foto tersimpan di Drive.", summary, data.photoUrl, "3", "Absen Sesi Lainnya");
       } catch (err) {
         $("formAlertMsg").textContent = "Gagal terhubung ke server Apps Script: " + err.message;
         $("formAlert").classList.add("show");
@@ -2084,10 +2098,12 @@
     });
 
     function enterPortalAs(status) {
-      saveIdentity(status.name, status.email, status.phone, status.branch);
+      saveIdentity(status.name, status.email, "", status.branch);
       state.coachStatus = status;
       renderTrainingBadges(status);
       state.selectedSlotIds = new Set(status.availableSlots || []);
+      syncAvailFromSelection();
+      applyPhoneHint(status);
       showView("viewPortal");
       loadBootstrapFromGAS();
     }
@@ -2125,6 +2141,8 @@
       applyIdentityAcrossForms(null);
       state.coachStatus = null;
       state.selectedSlotIds = new Set();
+      state.availCode = ""; state.availTrack = "";
+      state.myClasses = { mine: [], substitute: [] };
       renderTrainingBadges(null);
       renderSlotFiltersAndGrid();
       if (GAS_WEB_APP_URL) {
@@ -2140,7 +2158,6 @@
 
     function initApp() {
       if (!GAS_WEB_APP_URL) $("configBanner").classList.add("show");
-      $("sessionDate").value = getTodayISO();
       $("tDate").value = getTodayISO();
 
       const fallbackBranches = Array.from(new Set(state.slots.map((s) => s.branch)));
