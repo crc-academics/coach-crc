@@ -239,6 +239,7 @@
     .btn-sm { min-height: 40px; padding: 7px 14px; font-size: 0.82rem; }
     .btn-orange { background: var(--btn-orange); color: #FFFFFF; }
     .btn-orange:hover:not(:disabled) { background: #9A3412; }
+    .control[readonly] { background: #F1F4F8; color: var(--ink-2, #44546A); cursor: default; }
     .btn-navy { background: var(--navy); color: #FFFFFF; }
     .btn-navy:hover:not(:disabled) { background: var(--navy-ink); }
     .btn-green { background: var(--btn-green); color: #FFFFFF; }
@@ -825,6 +826,30 @@
       </div>
     </div>
 
+    <!-- VIEW 0: Masuk dengan email Akademia -->
+    <section id="viewLogin" class="view" aria-label="Masuk coach">
+      <div class="box c-navy">
+        <form id="formLogin" class="inner" novalidate>
+          <span class="pill pill-soft c-navy" style="margin-bottom:8px;">Masuk Coach</span>
+          <h1 class="confirm-title">Masuk pakai email Akademia</h1>
+          <p class="confirm-sub">Pakai email yang terdaftar di Akademia. Nama dan cabangmu terisi otomatis dari data coach.</p>
+          <div class="field">
+            <label for="loginEmail">Email Akademia <span class="req">*</span></label>
+            <input id="loginEmail" type="email" class="control" autocomplete="email" inputmode="email" placeholder="nama@gmail.com" required>
+            <span id="errLoginEmail" class="field-error">Masukkan email yang valid.</span>
+          </div>
+          <div id="alertLogin" class="alert-box alert-danger" role="alert"></div>
+          <div class="submit-bar">
+            <span class="hint" style="margin:0;">Email tidak ditemukan? Hubungi tim Academic.</span>
+            <button type="submit" id="btnLogin" class="btn btn-navy">
+              <span class="spinner" aria-hidden="true"></span>
+              <span id="txtLogin">Masuk</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
     <!-- VIEW 1: Konfirmasi Identitas Cache -->
     <section id="viewConfirm" class="view" aria-label="Konfirmasi akun coach">
       <div class="box c-navy">
@@ -905,20 +930,20 @@
               <h1>1. Ketersediaan Mengajar</h1>
               <span class="pill pill-dark c-navy">Draft ke Coach Data</span>
             </div>
-            <p>Pilih cabang dan sesi Holiday Program yang bersedia kamu pegang. Daftar cabang dan jam otomatis mengikuti <code>Holiday Program Schedule</code>.</p>
+            <p>Pilih cabang dan sesi Holiday Program yang bersedia kamu pegang. Pilihanmu bisa diubah kapan saja sebelum jadwal dikunci. Jadwal dan jam mengikuti tabel <code>Jadwal Coach HP Dec-26</code>.</p>
           </div>
 
           <form id="formAvail" class="inner" novalidate>
             <div class="section-label">Identitas Coach</div>
             <div class="field">
               <label for="aName">Nama Lengkap Coach Champs <span class="req">*</span></label>
-              <input id="aName" type="text" list="coachMasterList" class="control" autocomplete="name" placeholder="Ketik atau pilih nama dari SSOT 2" required>
+              <input id="aName" type="text" class="control" autocomplete="name" placeholder="Terisi otomatis setelah masuk" readonly required>
               <span id="errAName" class="field-error">Nama lengkap wajib diisi.</span>
             </div>
             <div class="grid-2">
               <div class="field">
                 <label for="aEmail">Email Coach Champs <span class="req">*</span></label>
-                <input id="aEmail" type="email" class="control" autocomplete="email" placeholder="nama@ruangguru.com" required>
+                <input id="aEmail" type="email" class="control" autocomplete="email" placeholder="Terisi otomatis setelah masuk" readonly required>
                 <span id="errAEmail" class="field-error">Masukkan email yang valid.</span>
               </div>
               <div class="field">
@@ -940,7 +965,7 @@
 
             <div class="field">
               <label>Daftar Sesi Tersedia <span class="req">*</span></label>
-              <span class="hint-top">Centang sesi yang bisa kamu isi. Nama pendaftar sebelumnya tampil langsung di tiap kartu sesi.</span>
+              <span class="hint-top">Centang sesi yang bisa kamu isi. Sesi yang sudah kamu pilih sebelumnya langsung tercentang. Hapus centang untuk membatalkan.</span>
               <div id="slotGrid" class="slot-grid"></div>
               <div class="slot-summary-bar">
                 <span id="slotSelectedCount">0 sesi dipilih</span>
@@ -983,12 +1008,12 @@
             <div class="grid-2">
               <div class="field">
                 <label for="tName">Nama Lengkap Coach <span class="req">*</span></label>
-                <input id="tName" type="text" list="coachMasterList" class="control" placeholder="Nama lengkap" required>
+                <input id="tName" type="text" class="control" placeholder="Terisi otomatis setelah masuk" readonly required>
                 <span id="errTName" class="field-error">Nama lengkap wajib diisi.</span>
               </div>
               <div class="field">
                 <label for="tEmail">Email Coach <span class="req">*</span></label>
-                <input id="tEmail" type="email" class="control" placeholder="nama@ruangguru.com" required>
+                <input id="tEmail" type="email" class="control" placeholder="Terisi otomatis setelah masuk" readonly required>
                 <span id="errTEmail" class="field-error">Masukkan email yang valid.</span>
               </div>
             </div>
@@ -1381,7 +1406,7 @@
     }
 
     function showView(viewId) {
-      ["viewConfirm", "viewPortal", "viewSuccess"].forEach((id) => {
+      ["viewLogin", "viewConfirm", "viewPortal", "viewSuccess"].forEach((id) => {
         $(id).classList.toggle("active", id === viewId);
       });
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1581,6 +1606,9 @@
         if (data.coachStatus) {
           state.coachStatus = data.coachStatus;
           renderTrainingBadges(data.coachStatus);
+          if (Array.isArray(data.coachStatus.availableSlots)) {
+            state.selectedSlotIds = new Set(data.coachStatus.availableSlots);
+          }
         }
         populateBranchSelects(state.branches.length ? state.branches : Array.from(new Set(state.slots.map((s) => s.branch))));
         renderSlotFiltersAndGrid();
@@ -1789,6 +1817,7 @@
             emailCoach: email,
             noHp: phone,
             selectedSlots: selectedSlots,
+            replaceAll: true,
             catatan: $("aNote").value.trim()
           })
         });
@@ -1799,11 +1828,10 @@
           return;
         }
         state.lastFormSubmitted = "1";
-        state.selectedSlotIds.clear();
         loadBootstrapFromGAS();
         showReceipt(
-          "Ketersediaan tercatat (Draft)!",
-          "Data masuk ke [Dec-26] - Coach Data. Lanjutkan upload bukti training robot agar bisa menjadi Coach Final.",
+          "Ketersediaan tersimpan",
+          "Pilihanmu sudah masuk ke tabel Jadwal Coach HP Dec-26 sebagai Draft. Kamu bisa kembali dan mengubahnya kapan saja. Lanjutkan upload bukti training agar namamu masuk daftar coach lolos.",
           [
             ["Nama Coach", nama],
             ["No. HP", phone],
@@ -2055,13 +2083,57 @@
       loadBootstrapFromGAS();
     });
 
+    function enterPortalAs(status) {
+      saveIdentity(status.name, status.email, status.phone, status.branch);
+      state.coachStatus = status;
+      renderTrainingBadges(status);
+      state.selectedSlotIds = new Set(status.availableSlots || []);
+      showView("viewPortal");
+      loadBootstrapFromGAS();
+    }
+
+    $("formLogin").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      $("alertLogin").classList.remove("show");
+      const email = $("loginEmail").value.trim();
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setFieldError("loginEmail", "errLoginEmail"); return; }
+      clearFieldError("loginEmail", "errLoginEmail");
+      const btn = $("btnLogin");
+      btn.disabled = true; btn.classList.add("is-loading");
+      $("txtLogin").textContent = "Memeriksa email...";
+      try {
+        const res = await fetch(`${GAS_WEB_APP_URL}?action=coachStatus&email=${encodeURIComponent(email)}`);
+        const data = await res.json();
+        const st = data && data.status;
+        if (!data || !data.ok || !st || !st.found) {
+          $("alertLogin").textContent = "Email ini belum terdaftar sebagai coach. Cek lagi penulisannya, atau hubungi tim Academic.";
+          $("alertLogin").classList.add("show");
+          return;
+        }
+        enterPortalAs(st);
+      } catch (err) {
+        $("alertLogin").textContent = "Tidak bisa terhubung ke server: " + err.message;
+        $("alertLogin").classList.add("show");
+      } finally {
+        btn.disabled = false; btn.classList.remove("is-loading");
+        $("txtLogin").textContent = "Masuk";
+      }
+    });
+
     function switchAccount() {
       clearIdentity();
       applyIdentityAcrossForms(null);
       state.coachStatus = null;
+      state.selectedSlotIds = new Set();
       renderTrainingBadges(null);
-      showView("viewPortal");
-      showToast("Akun dibersihkan. Silakan isi nama & email baru.");
+      renderSlotFiltersAndGrid();
+      if (GAS_WEB_APP_URL) {
+        $("loginEmail").value = "";
+        showView("viewLogin");
+      } else {
+        showView("viewPortal");
+      }
+      showToast("Keluar dari akun ini.");
     }
     $("btnConfirmSwitch").addEventListener("click", switchAccount);
     $("btnStripSwitch").addEventListener("click", switchAccount);
@@ -2089,10 +2161,13 @@
         if (saved.phone) { $("confirmPhone").textContent = saved.phone; $("confirmPhone").style.display = "block"; }
         if (saved.branch) { $("confirmBranchChip").textContent = "Cabang terakhir: " + saved.branch; $("confirmBranchChip").style.display = "inline-block"; }
         showView("viewConfirm");
+      } else if (GAS_WEB_APP_URL) {
+        applyIdentityAcrossForms(null);
+        showView("viewLogin");
+        loadBootstrapFromGAS();
       } else {
         applyIdentityAcrossForms(null);
         showView("viewPortal");
-        loadBootstrapFromGAS();
       }
     }
 
