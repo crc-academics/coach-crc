@@ -27,6 +27,10 @@ const CONFIG = {
   ALL_LEAD_SCHEDULE_ID: "1L95EZpUTdzmBKqtGgG99jTHduD01J03ChaaxIVW8bIc",
   ALL_LEAD_SCHEDULE_TAB: "Holiday Program Schedule",
   ALL_LEAD_SCHEDULE_GID: 513044843,
+  // Tab tabel baru (1 baris = 1 sesi): header baris 3, data mulai baris 4, kolom A..K tampil, L..N tersembunyi
+  ALL_LEAD_HP_TABLE_TAB: "Jadwal Coach HP Dec-26",
+  ALL_LEAD_HP_TABLE_GID: 372893047,
+  HP_TABLE_HEADER_ROW: 3,
 
   TRAINING_DRIVE_FOLDER_ID: "13ov5X2ZX27CZIgNgRz1_fqSxRySTihLu",
   CLASS_DRIVE_FOLDER_ID: "1USPWMdJh_TldVsLJvHn7u3AgtAzZiQEy",
@@ -226,10 +230,13 @@ function syncExternalData() {
   refreshClassAssignments();
   formatClassDataSheet(classSheet);
 
+  const allLead = writeCoachesToAllLead(coachSheet);
+
   return {
     ok: true,
     coachesSynced: masterCoaches.length,
     slotsSynced: scheduleSlots.length,
+    allLead: allLead,
     syncedAt: nowWibStr()
   };
 }
@@ -474,7 +481,69 @@ function ensureDefaultValidationValues(coachSheet, rowIdx) {
   });
 }
 
+function getAllLeadSheetByTabOrGid(ext, tabName, gid) {
+  let sh = ext.getSheetByName(tabName);
+  if (sh) return sh;
+  const all = ext.getSheets();
+  for (let i = 0; i < all.length; i++) {
+    if (all[i].getSheetId() === gid) return all[i];
+  }
+  return null;
+}
+
+// "Week 1 · 14–20 Des" -> "Week 1 (14-20 Des)" (format label yang dipakai Class Data)
+function normalizeHpWeekLabel(raw) {
+  const m = String(raw || "").match(/week\s*(\d+)\D+(\d+)\s*[\u2013\-]\s*(\d+)\s*des/i);
+  if (m) return "Week " + m[1] + " (" + m[2] + "-" + m[3] + " Des)";
+  return formatWeekLabel(raw);
+}
+
+// "14 Des 2026" + "Senin" -> "Senin, 14 Desember"
+function composeHpDayDate(hari, tanggal) {
+  const d = String(tanggal || "").match(/(\d{1,2})\s*des/i);
+  const h = String(hari || "").trim();
+  if (!d || !h || /belum/i.test(h)) return "";
+  return h + ", " + parseInt(d[1], 10) + " Desember";
+}
+
+function readScheduleFromHpTable() {
+  const ext = SpreadsheetApp.openById(CONFIG.ALL_LEAD_SCHEDULE_ID);
+  const sh = getAllLeadSheetByTabOrGid(ext, CONFIG.ALL_LEAD_HP_TABLE_TAB, CONFIG.ALL_LEAD_HP_TABLE_GID);
+  if (!sh) return [];
+  const startR = CONFIG.HP_TABLE_HEADER_ROW + 1;
+  if (sh.getLastRow() < startR) return [];
+  const vals = sh.getRange(startR, 1, sh.getLastRow() - startR + 1, 11).getDisplayValues();
+  const slots = [];
+  vals.forEach(function (r) {
+    const slotId = String(r[10] || "").trim();
+    const branch = String(r[1] || "").trim();
+    if (!slotId || slotId.indexOf("HP-") !== 0 || !branch) return;
+    const track = String(r[2] || "").trim();
+    const day = String(r[3] || "").replace(/\D/g, "") || "1";
+    const dayDate = composeHpDayDate(r[4], r[5]);
+    slots.push({
+      slotId: slotId,
+      branch: branch,
+      week: normalizeHpWeekLabel(r[0]),
+      dayDate: dayDate || "-",
+      time: String(r[6] || "").trim() || "Belum diatur",
+      materi: normalizeMateri(track + " Day " + day)
+    });
+  });
+  return slots;
+}
+
 function readScheduleFromAllLead() {
+  try {
+    const fromTable = readScheduleFromHpTable();
+    if (fromTable.length) return deduplicateSlots(fromTable);
+  } catch (err) {
+    Logger.log("HP table read warning, pakai tab lama: " + err);
+  }
+  return readScheduleFromLegacyAllLead();
+}
+
+function readScheduleFromLegacyAllLead() {
   const slots = [];
   try {
     const ext = SpreadsheetApp.openById(CONFIG.ALL_LEAD_SCHEDULE_ID);
@@ -506,8 +575,8 @@ function readScheduleFromAllLead() {
       const pairs = [
         { materi: "Builder Day 1", dayDate: String(row[1] || "").trim(), time: String(row[2] || "").trim() },
         { materi: "Builder Day 2", dayDate: String(row[3] || "").trim(), time: String(row[4] || "").trim() },
-        { materi: "Engineer Day 1", dayDate: String(row[5] || "").trim(), time: String(row[6] || "").trim() },
-        { materi: "Engineer Day 2", dayDate: String(row[7] || "").trim(), time: String(row[8] || "").trim() }
+        { materi: "Engineer Day 1", dayDate: String(row[6] || "").trim(), time: String(row[7] || "").trim() },
+        { materi: "Engineer Day 2", dayDate: String(row[8] || "").trim(), time: String(row[9] || "").trim() }
       ];
 
       pairs.forEach(function (p) {
@@ -1073,11 +1142,19 @@ function handleSubmitAvailability(ss, body) {
     }
   });
 
-  const prevBranches = String(coachSheet.getRange(rowIdx, 6).getValue() || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean);
-  prevBranches.forEach(function (b) { branchesPicked[b] = true; });
-
   const prevSummary = String(coachSheet.getRange(rowIdx, 8).getValue() || "").split(" | ")[0];
-  const prevCodes = prevSummary ? prevSummary.split(",").map(function (x) { return x.trim(); }).filter(Boolean) : [];
+  let prevCodes = prevSummary ? prevSummary.split(",").map(function (x) { return x.trim(); }).filter(Boolean) : [];
+  if (body.replaceAll === true) {
+    // Coach mengubah ketersediaan: daftar baru menggantikan daftar lama (bisa menghapus sesi)
+    prevCodes = [];
+    Object.keys(branchesPicked).forEach(function (k) { delete branchesPicked[k]; });
+    slots.forEach(function (s) {
+      if (s.branch) branchesPicked[getBranchShortCode(s.branch) + " (" + s.branch.split("-").pop().trim() + ")"] = true;
+    });
+  } else {
+    const prevBranchesMerge = String(coachSheet.getRange(rowIdx, 6).getValue() || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean);
+    prevBranchesMerge.forEach(function (b) { branchesPicked[b] = true; });
+  }
   draftCodes.forEach(function (c) { if (prevCodes.indexOf(c) === -1) prevCodes.push(c); });
 
   const detailText = prevCodes.join(", ") + (catatan ? " | Catatan: " + catatan : "");
@@ -1089,8 +1166,9 @@ function handleSubmitAvailability(ss, body) {
 
   formatCoachDataSheet(coachSheet);
   refreshClassAssignments();
+  const allLead = writeCoachesToAllLead(coachSheet);
 
-  return { ok: true, message: "Ketersediaan sesi berhasil dicatat sebagai Draft.", totalSlots: prevCodes.length, timestamp: ts };
+  return { ok: true, message: "Ketersediaan sesi berhasil dicatat sebagai Draft.", totalSlots: prevCodes.length, allLead: allLead, timestamp: ts };
 }
 
 function handleSubmitTraining(ss, body) {
@@ -1289,7 +1367,8 @@ function getSingleCoachStatus(ss, emailLower, nameLower) {
     branch: info.branch,
     validasi: info.validasi,
     score: score,
-    draftCount: info.draftCount
+    draftCount: info.draftCount,
+    availableSlots: info.draftCodes
   };
 }
 
@@ -1307,6 +1386,7 @@ function buildCoachIndex(coachSheet) {
       phone: String(r[3] || "").trim() === "-" ? "" : String(r[3] || "").trim(),
       branch: String(r[4] || "").trim(),
       draftCount: Number(r[6] || 0) || 0,
+      draftCodes: String(r[7] || "").split(" | ")[0].split(",").map(function (x) { return x.trim(); }).filter(function (x) { return x.indexOf("HP-") === 0; }),
       validasi: {
         "Builder Day 1": String(r[10] || "belum").trim().toLowerCase(),
         "Builder Day 2": String(r[13] || "belum").trim().toLowerCase(),
@@ -1481,4 +1561,140 @@ function savePhotoToDrive(folderId, photoObj, nameParts) {
 
 function nowWibStr() {
   return Utilities.formatDate(new Date(), CONFIG.TIMEZONE, "yyyy-MM-dd HH:mm:ss");
+}
+
+/* ============================================================================
+ * TULIS BALIK KE ALL LEAD (tab "Jadwal Coach HP Dec-26" + kolom F/K tabel lama)
+ * ============================================================================ */
+
+// Coach lolos satu track bila KEDUA hari track itu berstatus Oke di Coach Data
+function isCoachQualified(info, track) {
+  const v = info.validasi || {};
+  return track === "Builder"
+    ? (v["Builder Day 1"] === "oke" && v["Builder Day 2"] === "oke")
+    : (v["Engineer Day 1"] === "oke" && v["Engineer Day 2"] === "oke");
+}
+
+function slotBranchCode(slotId) {
+  const parts = String(slotId || "").split("-");
+  return parts.length >= 4 ? parts[2] : "";
+}
+
+function normalizeWaNumber(raw) {
+  let d = String(raw || "").replace(/\D/g, "");
+  if (!d) return "";
+  if (d.charAt(0) === "0") d = "62" + d.slice(1);
+  return d;
+}
+
+// Fallback nomor WA dari daftar manual di tab lama (kolom L ke kanan: nama, email, no.WA)
+function readWaFallbackByEmail(oldSheet) {
+  const map = {};
+  if (!oldSheet) return map;
+  const vals = oldSheet.getDataRange().getDisplayValues();
+  vals.forEach(function (row) {
+    for (let c = 11; c < row.length - 1; c++) {
+      const cell = String(row[c] || "").trim();
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cell)) {
+        const wa = normalizeWaNumber(row[c + 1]);
+        if (wa) map[cell.toLowerCase()] = wa;
+      }
+    }
+  });
+  return map;
+}
+
+function formatCoachLine(info, waByEmail) {
+  const wa = normalizeWaNumber(info.phone) || waByEmail[String(info.email || "").toLowerCase()] || "";
+  return wa ? info.name + " (" + wa + ")" : info.name;
+}
+
+function collectCoachInfos(coachSheet) {
+  const idx = buildCoachIndex(coachSheet);
+  const seen = {};
+  const list = [];
+  Object.keys(idx.byEmail).concat(Object.keys(idx.byName)).forEach(function (k) {
+    const info = idx.byEmail[k] || idx.byName[k];
+    if (info && !seen[info.row]) { seen[info.row] = true; list.push(info); }
+  });
+  return list.filter(function (i) { return i.name && !isDummyCoach(i.name, i.email, i.branch); });
+}
+
+function coachMatchesBranch(info, branchName, branchCode) {
+  if (info.branch && info.branch === branchName) return true;
+  return info.draftCodes.some(function (c) { return slotBranchCode(c) === branchCode; });
+}
+
+function writeCoachesToAllLead(coachSheet) {
+  const result = { ok: false, tableRows: 0, legacyCells: 0, message: "" };
+  try {
+    const ext = SpreadsheetApp.openById(CONFIG.ALL_LEAD_SCHEDULE_ID);
+    const infos = collectCoachInfos(coachSheet);
+    const oldSheet = getAllLeadSheetByTabOrGid(ext, CONFIG.ALL_LEAD_SCHEDULE_TAB, CONFIG.ALL_LEAD_SCHEDULE_GID);
+    const waByEmail = readWaFallbackByEmail(oldSheet);
+
+    // 1) Tab tabel baru: H = Coach Tersedia (dari form), I = Coach Lolos Training
+    const table = getAllLeadSheetByTabOrGid(ext, CONFIG.ALL_LEAD_HP_TABLE_TAB, CONFIG.ALL_LEAD_HP_TABLE_GID);
+    if (table && table.getLastRow() > CONFIG.HP_TABLE_HEADER_ROW) {
+      const startR = CONFIG.HP_TABLE_HEADER_ROW + 1;
+      const n = table.getLastRow() - startR + 1;
+      const meta = table.getRange(startR, 1, n, 11).getDisplayValues();
+      const hi = [];
+      let changed = 0;
+      const cur = table.getRange(startR, 8, n, 2).getValues();
+      meta.forEach(function (r, i) {
+        const slotId = String(r[10] || "").trim();
+        const branch = String(r[1] || "").trim();
+        const track = String(r[2] || "").trim();
+        if (!slotId || slotId.indexOf("HP-") !== 0) { hi.push([cur[i][0], cur[i][1]]); return; }
+        const bCode = slotBranchCode(slotId);
+        const avail = infos.filter(function (c) { return c.draftCodes.indexOf(slotId) !== -1; })
+          .map(function (c) { return c.name; }).join(", ");
+        const qualified = infos.filter(function (c) { return isCoachQualified(c, track) && coachMatchesBranch(c, branch, bCode); })
+          .map(function (c) { return formatCoachLine(c, waByEmail); }).join("\n");
+        if (String(cur[i][0]) !== avail || String(cur[i][1]) !== qualified) changed++;
+        hi.push([avail, qualified]);
+      });
+      if (changed) table.getRange(startR, 8, n, 2).setValues(hi);
+      table.getRange(startR, 9, n, 1).setWrap(true);
+      result.tableRows = changed;
+    }
+
+    // 2) Tabel lama: F = approved Builder, K = approved Engineer (per cabang per week).
+    //    Hanya menimpa sel kosong atau isi yang sebelumnya diisi otomatis (HQ yang mengetik manual tidak ditimpa).
+    if (oldSheet) {
+      const props = PropertiesService.getScriptProperties();
+      const auto = JSON.parse(props.getProperty("HP_AUTOFILL_FK") || "{}");
+      const vals = oldSheet.getDataRange().getDisplayValues();
+      let week = 0;
+      vals.forEach(function (row, i) {
+        const c0 = String(row[0] || "").trim();
+        if (c0.toLowerCase() === "branch" || c0.toLowerCase() === "cabang") {
+          const m = String(row[1] || "").match(/week\s*(\d+)/i);
+          if (m) week = parseInt(m[1], 10);
+          return;
+        }
+        if (!week || !c0 || !/ - /.test(c0)) return;
+        const bCode = getBranchShortCode(c0);
+        [{ col: 6, track: "Builder" }, { col: 11, track: "Engineer" }].forEach(function (t) {
+          const text = infos.filter(function (c) { return isCoachQualified(c, t.track) && coachMatchesBranch(c, c0, bCode); })
+            .map(function (c) { return formatCoachLine(c, waByEmail); }).join("\n");
+          const key = (i + 1) + ":" + t.col;
+          const cell = oldSheet.getRange(i + 1, t.col);
+          const current = String(cell.getValue() || "");
+          if (current === "" || current === auto[key]) {
+            if (current !== text) { cell.setValue(text).setWrap(true); result.legacyCells++; }
+            auto[key] = text;
+          }
+        });
+      });
+      props.setProperty("HP_AUTOFILL_FK", JSON.stringify(auto));
+    }
+    result.ok = true;
+    result.message = "All Lead terbarui.";
+  } catch (err) {
+    result.message = "Gagal menulis ke All Lead: " + (err && err.message ? err.message : String(err));
+    Logger.log(result.message);
+  }
+  return result;
 }
