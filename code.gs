@@ -551,11 +551,16 @@ function readScheduleFromLegacyAllLead() {
     }
     if (!sh || sh.getLastRow() < 2) return getFallbackHolidaySlots();
 
+    try { prepareLegacyDatePickers(ext, sh); } catch (pe) { Logger.log("Date picker setup warning: " + pe); }
     const values = sh.getDataRange().getDisplayValues();
+    const rawValues = sh.getDataRange().getValues();
+    const tzLegacy = ext.getSpreadsheetTimeZone();
+    const cm = legacyColumnMap(values);
     let currentWeek = "";
 
     for (let r = 0; r < values.length; r++) {
       const row = values[r];
+      const rawRow = rawValues[r];
       const c0 = String(row[0] || "").trim();
       const c1 = String(row[1] || "").trim();
       const c0Lower = c0.toLowerCase();
@@ -568,10 +573,10 @@ function readScheduleFromLegacyAllLead() {
       if (c0Lower === "holiday program schedule" || c0Lower === "builder" || c0Lower === "day 1") continue;
 
       const pairs = [
-        { materi: "Builder Day 1", dayDate: String(row[1] || "").trim(), time: String(row[2] || "").trim() },
-        { materi: "Builder Day 2", dayDate: String(row[3] || "").trim(), time: String(row[4] || "").trim() },
-        { materi: "Engineer Day 1", dayDate: String(row[6] || "").trim(), time: String(row[7] || "").trim() },
-        { materi: "Engineer Day 2", dayDate: String(row[8] || "").trim(), time: String(row[9] || "").trim() }
+        { materi: "Builder Day 1", dayDate: legacyDayDateText(rawRow[cm.bd1], row[cm.bd1], tzLegacy), time: String(row[cm.bd1 + 1] || "").trim() },
+        { materi: "Builder Day 2", dayDate: legacyDayDateText(rawRow[cm.bd2], row[cm.bd2], tzLegacy), time: String(row[cm.bd2 + 1] || "").trim() },
+        { materi: "Engineer Day 1", dayDate: legacyDayDateText(rawRow[cm.ed1], row[cm.ed1], tzLegacy), time: String(row[cm.ed1 + 1] || "").trim() },
+        { materi: "Engineer Day 2", dayDate: legacyDayDateText(rawRow[cm.ed2], row[cm.ed2], tzLegacy), time: String(row[cm.ed2 + 1] || "").trim() }
       ];
 
       pairs.forEach(function (p) {
@@ -589,6 +594,75 @@ function readScheduleFromLegacyAllLead() {
     Logger.log("Schedule sync warning: " + err);
   }
   return slots.length ? deduplicateSlots(slots) : getFallbackHolidaySlots();
+}
+
+const ID_DAY_NAMES = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jum'at", "Sabtu"];
+const ID_MONTH_NAMES = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+
+/** Tanggal di tab SA bisa berupa teks lama ("Senin, 14 Desember") atau tanggal asli dari kalender. */
+function legacyDayDateText(rawVal, displayVal, tz) {
+  if (rawVal instanceof Date) {
+    const p = Utilities.formatDate(rawVal, tz, "yyyy-M-d").split("-").map(Number);
+    const d = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
+    return ID_DAY_NAMES[d.getUTCDay()] + ", " + p[2] + " " + ID_MONTH_NAMES[p[1] - 1];
+  }
+  return String(displayVal || "").trim();
+}
+
+function parseLegacyDayDateText(txt, year) {
+  const m = String(txt || "").match(/(\d{1,2})\s+([A-Za-z]+)/);
+  if (!m) return null;
+  const mi = ID_MONTH_NAMES.findIndex(function (n) { return n.toLowerCase().indexOf(m[2].toLowerCase().slice(0, 3)) === 0; });
+  return mi === -1 ? null : { y: year, m: mi, d: Number(m[1]) };
+}
+
+/**
+ * Pasang kalender (validasi tanggal) di kolom tanggal tab SA dan ubah teks lama jadi tanggal asli.
+ * Aman dijalankan berulang: sel yang sudah tanggal hanya dipasangi ulang validasi dan formatnya.
+ */
+function prepareLegacyDatePickers(ext, sh) {
+  const lastRow = sh.getLastRow();
+  if (lastRow < 2) return;
+  const disp = sh.getRange(1, 1, lastRow, 10).getDisplayValues();
+  const cm = legacyColumnMap(disp);
+  const tz = ext.getSpreadsheetTimeZone();
+  const sameTz = tz === Session.getScriptTimeZone();
+  const loc = String(ext.getSpreadsheetLocale() || "").toLowerCase();
+  const fmt = /^(id|in)/.test(loc) ? "dddd, d mmmm yyyy" : "ddd, d mmm yyyy";
+  const rule = SpreadsheetApp.newDataValidation().requireDate().setAllowInvalid(true)
+    .setHelpText("Klik dua kali untuk memilih tanggal dari kalender.").build();
+  let inBlock = false;
+  for (let r = 0; r < disp.length; r++) {
+    const c0 = String(disp[r][0] || "").trim();
+    const c0l = c0.toLowerCase();
+    if (c0l === "branch" || c0l === "cabang") { inBlock = true; continue; }
+    if (!inBlock || !c0 || !/ - /.test(c0)) continue;
+    [cm.bd1 + 1, cm.bd2 + 1, cm.ed1 + 1, cm.ed2 + 1].forEach(function (col) {
+      const cell = sh.getRange(r + 1, col);
+      const txt = String(disp[r][col - 1] || "").trim();
+      const cur = cell.getValue();
+      if (!(cur instanceof Date) && txt && txt !== "-") {
+        const p = parseLegacyDayDateText(txt, 2026);
+        if (p) cell.setValue(sameTz ? new Date(p.y, p.m, p.d) : new Date(Date.UTC(p.y, p.m, p.d, 12)));
+      }
+      cell.setDataValidation(rule);
+      cell.setNumberFormat(fmt);
+      // kolom Sesi di sebelah kanan tanggal: bersihkan sisa validasi tanggal dari versi sebelumnya
+      const sesi = sh.getRange(r + 1, col + 1);
+      if (sesi.getDataValidation()) sesi.clearDataValidations();
+      if (sesi.getNumberFormat() !== "@") sesi.setNumberFormat("@");
+    });
+  }
+}
+
+/** Posisi kolom tanggal (0-based) tiap Day. Dibaca dari baris sub-header "Day 1 / Sesi / Day 2 / Sesi" supaya tahan kalau kolom disisipkan atau dihapus. */
+function legacyColumnMap(disp) {
+  for (let r = 0; r < disp.length; r++) {
+    const pos = [];
+    disp[r].forEach(function (c, i) { if (String(c || "").trim().toLowerCase() === "day 1") pos.push(i); });
+    if (pos.length >= 2) return { bd1: pos[0], bd2: pos[0] + 2, ed1: pos[1], ed2: pos[1] + 2 };
+  }
+  return { bd1: 1, bd2: 3, ed1: 5, ed2: 7 };
 }
 
 function formatWeekLabel(raw) {
@@ -1716,48 +1790,7 @@ function writeCoachesToAllLead(coachSheet, slotsArg) {
     });
     result.tableRows = n;
 
-    // 6) kolom F/K tabel lama = Coach Final per cabang per week (hanya sel kosong atau hasil auto-fill sebelumnya)
-    if (oldSheet) {
-      const props = PropertiesService.getScriptProperties();
-      const auto = JSON.parse(props.getProperty("HP_AUTOFILL_FK") || "{}");
-      const finalByBranchWeekTrack = {};
-      rows.forEach(function (r) {
-        const name = coachNameFromCell(r.vals[9]);
-        if (!name || r.orphan) return;
-        const k = r.slot.branch + "|" + r.week + "|" + r.track;
-        if (!finalByBranchWeekTrack[k]) finalByBranchWeekTrack[k] = {};
-        finalByBranchWeekTrack[k][r.day] = name;
-      });
-      const lineFor = function (name) {
-        const info = infoByName[name.toLowerCase()];
-        return info ? formatCoachLine(info, waByEmail) : name;
-      };
-      const vals = oldSheet.getDataRange().getDisplayValues();
-      let week = 0;
-      vals.forEach(function (row, i) {
-        const c0 = String(row[0] || "").trim();
-        if (c0.toLowerCase() === "branch" || c0.toLowerCase() === "cabang") {
-          const m = String(row[1] || "").match(/week\s*(\d+)/i);
-          if (m) week = parseInt(m[1], 10);
-          return;
-        }
-        if (!week || !c0 || !/ - /.test(c0)) return;
-        [{ col: 6, track: "Builder" }, { col: 11, track: "Engineer" }].forEach(function (t) {
-          const d = finalByBranchWeekTrack[c0 + "|" + week + "|" + t.track] || {};
-          let text = "";
-          if (d[1] && d[2] && d[1] === d[2]) text = lineFor(d[1]);
-          else text = [d[1] ? lineFor(d[1]) + " (Day 1)" : "", d[2] ? lineFor(d[2]) + " (Day 2)" : ""].filter(Boolean).join("\n");
-          const key = (i + 1) + ":" + t.col;
-          const cell = oldSheet.getRange(i + 1, t.col);
-          const current = String(cell.getValue() || "");
-          if (current === "" || current === auto[key]) {
-            if (current !== text) { cell.setValue(text).setWrap(true); result.legacyCells++; }
-            auto[key] = text;
-          }
-        });
-      });
-      props.setProperty("HP_AUTOFILL_FK", JSON.stringify(auto));
-    }
+    // Kolom "diisi HQ Approved Coach" sudah tidak ada di tab SA, jadi Coach Final hanya hidup di kolom J tabel.
 
     rows.forEach(function (r) {
       const name = coachNameFromCell(r.vals[9]);
