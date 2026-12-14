@@ -28,7 +28,7 @@ const CONFIG = {
   ALL_LEAD_SCHEDULE_TAB: "Holiday Program Schedule",
   ALL_LEAD_SCHEDULE_GID: 513044843,
   // Tab tabel baru (1 baris = 1 sesi): header baris 3, data mulai baris 4, kolom A..K tampil, L..N tersembunyi
-  ALL_LEAD_HP_TABLE_TAB: "Jadwal Coach HP Dec-26",
+  ALL_LEAD_HP_TABLE_TAB: "Jadwal Holiday Program Cabang",
   ALL_LEAD_HP_TABLE_GID: 372893047,
   HP_TABLE_HEADER_ROW: 3,
 
@@ -485,7 +485,11 @@ function getAllLeadSheetByTabOrGid(ext, tabName, gid) {
   if (sh) return sh;
   const all = ext.getSheets();
   for (let i = 0; i < all.length; i++) {
-    if (all[i].getSheetId() === gid) return all[i];
+    if (all[i].getSheetId() === gid) {
+      // tab ditemukan lewat gid tapi namanya lama: samakan dengan nama di CONFIG
+      try { all[i].setName(tabName); } catch (e) {}
+      return all[i];
+    }
   }
   return null;
 }
@@ -533,7 +537,7 @@ function readScheduleFromHpTable() {
 }
 
 // Sumber jadwal = tab lama "Holiday Program Schedule" (SA menambah rombel di sini).
-// Tab "Jadwal Coach HP Dec-26" dibangun ulang dari data ini.
+// Tab "Jadwal Holiday Program Cabang" dibangun ulang dari data ini.
 function readScheduleFromAllLead() {
   return readScheduleFromLegacyAllLead();
 }
@@ -1558,7 +1562,7 @@ function nowWibStr() {
 }
 
 /* ============================================================================
- * ALL LEAD: tab "Jadwal Coach HP Dec-26" (dibangun ulang dari jadwal SA) + kolom F/K tabel lama
+ * ALL LEAD: tab "Jadwal Holiday Program Cabang" (dibangun ulang dari jadwal SA) + kolom F/K tabel lama
  * ============================================================================ */
 
 const HP_WEEK_COLORS = ["#DCEBFA", "#DDF0DF", "#FFF1CC", "#F3E5F5"];
