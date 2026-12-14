@@ -1080,6 +1080,11 @@ function doGet(e) {
     if (action === "setup") return jsonResponse(setupAllSheets());
     if (action === "sync") return jsonResponse(syncExternalData());
 
+    if (action === "testSessions") return jsonResponse(testSessionsToday(ss));
+    if (action === "testQuestions") {
+      return jsonResponse(handleTestQuestions(ss, String((e.parameter && e.parameter.slotId) || "").trim(), String((e.parameter && e.parameter.tes) || "").trim()));
+    }
+
     if (action === "myClasses") {
       const mail = String((e.parameter && e.parameter.email) || "").trim().toLowerCase();
       return jsonResponse(listClassesForCoach(ss, mail));
@@ -1160,6 +1165,7 @@ function doPost(e) {
 
     if (action === "submitAvailability") return jsonResponse(handleSubmitAvailability(ss, body));
     if (action === "submitTraining") return jsonResponse(handleSubmitTraining(ss, body));
+    if (action === "submitTest") return jsonResponse(handleSubmitTest(ss, body));
     return jsonResponse(handleSubmitAbsen(ss, body));
   } catch (err) {
     return jsonResponse({ ok: false, message: "Server error: " + (err && err.message ? err.message : String(err)) });
