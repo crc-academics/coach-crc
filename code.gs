@@ -1206,9 +1206,10 @@ function doGet(e) {
     if (action === "setup") return jsonResponse(setupAllSheets());
     if (action === "sync") return jsonResponse(syncExternalData());
 
-    if (action === "testSessions") return jsonResponse(testSessionsToday(ss));
+    if (action === "testSetup") return jsonResponse(handleTestSetup(ss));
+    if (action === "testNames") return jsonResponse(handleTestNames(ss, String((e.parameter && e.parameter.branch) || "").trim()));
     if (action === "testQuestions") {
-      return jsonResponse(handleTestQuestions(ss, String((e.parameter && e.parameter.slotId) || "").trim(), String((e.parameter && e.parameter.tes) || "").trim()));
+      return jsonResponse(handleTestQuestions(String((e.parameter && e.parameter.materi) || "").trim(), String((e.parameter && e.parameter.tes) || "").trim()));
     }
 
     if (action === "myClasses") {

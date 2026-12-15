@@ -98,6 +98,10 @@
     .pick strong { font-family: var(--font-display); font-size: 1.05rem; color: var(--navy-ink); display: block; }
     .pick span.sub { font-size: .85rem; color: var(--ink-3); }
     .pick.blocked { opacity: .6; }
+    .materi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .materi-grid .pick { grid-template-columns: auto 1fr; padding: 12px 14px; }
+    .materi-grid .pick strong { font-size: 1rem; }
+    .materi-grid.single { grid-template-columns: 1fr; }
     .empty { padding: 22px; border: 2.5px dashed #C9D6E6; border-radius: 16px; text-align: center; color: var(--ink-3); background: #fff; }
 
     .coach-card { display: none; align-items: center; gap: 14px; margin-top: 16px; padding: 14px 16px; border-radius: 16px; background: #FFF1B8; border: 2.5px solid var(--yellow); }
@@ -231,20 +235,21 @@
         <div class="box">
           <div class="box-head">
             <span class="num">1</span>
-            <div><h2>Cabang dan sesi</h2><p>Pilih cabang, lalu sesi kelas anak. Sesi hari ini ada di paling atas.</p></div>
+            <div><h2>Cabang dan nama</h2><p>Pilih cabang, lalu cari namamu di daftar.</p></div>
           </div>
           <div class="inner">
             <div class="field">
               <label for="selBranch">Cabang</label>
               <select id="selBranch" class="control" disabled><option value="">Memuat cabang…</option></select>
             </div>
-            <div class="field" style="margin-bottom:0">
-              <label>Sesi kelas</label>
-              <div id="sessions" class="sessions"><div class="empty">Pilih cabang dulu.</div></div>
+            <div class="field">
+              <label for="selName">Nama anak</label>
+              <select id="selName" class="control" disabled><option value="">Pilih cabang dulu</option></select>
             </div>
-            <div id="coachCard" class="coach-card">
-              <span class="avatar" id="coachAvatar">C</span>
-              <div><small>Coach kelas</small><b id="coachName">-</b></div>
+            <div class="field" id="nameManualWrap" hidden>
+              <label for="nameManual">Tulis namamu</label>
+              <input id="nameManual" class="control" type="text" autocomplete="off" placeholder="Nama lengkap">
+              <span class="hint">Namamu belum ada di daftar, jadi tulis sendiri di sini.</span>
             </div>
           </div>
         </div>
@@ -252,17 +257,20 @@
         <div class="box orange">
           <div class="box-head">
             <span class="num">2</span>
-            <div><h2>Data anak</h2><p>Isi sebelum mulai mengerjakan soal.</p></div>
+            <div><h2>Coach dan materi</h2><p>Pilih coach kelasmu dan materi yang dikerjakan.</p></div>
           </div>
           <div class="inner">
             <div class="field">
-              <label for="childName">Nama anak</label>
-              <input id="childName" class="control" type="text" autocomplete="off" placeholder="Nama lengkap" disabled>
+              <label for="selCoach">Nama coach</label>
+              <select id="selCoach" class="control" disabled><option value="">Pilih cabang dulu</option></select>
+            </div>
+            <div class="field" id="coachManualWrap" hidden>
+              <label for="coachManual">Tulis nama coach</label>
+              <input id="coachManual" class="control" type="text" autocomplete="off" placeholder="Nama coach">
             </div>
             <div class="field">
-              <label for="childEmail">Email anak</label>
-              <input id="childEmail" class="control" type="email" autocomplete="off" placeholder="nama@email.com" disabled>
-              <span class="hint">Email dipakai untuk membedakan anak yang namanya sama.</span>
+              <label id="materiLabelEl">Materi</label>
+              <div id="materiBox" class="materi-grid" role="radiogroup" aria-labelledby="materiLabelEl"></div>
             </div>
             <div class="rules">
               <span class="pill pill-dark" id="ruleTes">-</span>
@@ -354,15 +362,15 @@
     const MAG_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M11 8v6M8 11h6"/></svg>';
 
     const $ = (id) => document.getElementById(id);
-    const state = { sessions: [], branches: [], session: null, tes: TES, name: "", email: "", questions: [], answers: {}, cur: 0, startedAt: 0, timerId: null, inQuiz: false, submitting: false };
+    const MATERI_PARAM = (params.get("materi") || "").toUpperCase();
+    const OTHER = "__other__";
+    const state = { branches: [], coaches: [], materiList: [], names: [], branch: "", materi: "", materiLabel: "", tes: TES, namesToken: 0, questions: [], answers: {}, cur: 0, startedAt: 0, timerId: null, inQuiz: false, submitting: false };
 
     const DEMO_DATA = {
-      branches: ["Jakarta Barat - Taman Anggrek Mall", "Tangerang Selatan - Bintaro Plus"],
-      sessions: [
-        { slotId: "HP-W1-MTA-BD1", branch: "Jakarta Barat - Taman Anggrek Mall", time: "10.00 - 12.30", komponen: "Builder Day 1", materi: "BD1", finalCoach: "Lidya Nur Hayati", isToday: true, dayDate: "Senin, 14 Desember" },
-        { slotId: "HP-W1-MTA-ED1", branch: "Jakarta Barat - Taman Anggrek Mall", time: "13.30 - 16.00", komponen: "Engineer Day 1", materi: "ED1", finalCoach: "Coach Dua", isToday: true, dayDate: "Senin, 14 Desember" },
-        { slotId: "HP-W1-BIN-BD1", branch: "Tangerang Selatan - Bintaro Plus", time: "09.30 - 12.00", komponen: "Builder Day 1", materi: "BD1", finalCoach: "Riko Ade Sanjaya", isToday: false, dayDate: "Rabu, 16 Desember" }
-      ],
+      branches: ["Bekasi - Summarecon Plus", "Bogor - Air Mancur Plus", "Tangerang Selatan - Bintaro Plus"],
+      coaches: [{ name: "Lidya Nur Hayati", branch: "Bekasi - Summarecon Plus" }, { name: "Riko Ade Sanjaya", branch: "Tangerang Selatan - Bintaro Plus" }, { name: "Nafis Lailatur Rohmah", branch: "Tangerang Selatan - Bintaro Plus" }],
+      materi: [{ code: "BD1", label: "Builder Day 1" }, { code: "BD2", label: "Builder Day 2" }, { code: "ED1", label: "Engineer Day 1" }, { code: "ED2", label: "Engineer Day 2" }],
+      names: { "Tangerang Selatan - Bintaro Plus": ["Kian", "Kinantara Putra Anfield", "Sulthan Arrafi Wahyu Dinata", "Yesmina Iyes"], "Bekasi - Summarecon Plus": ["Aiden Habibie Akbari"], "Bogor - Air Mancur Plus": ["Jollene Agatha"] },
       questions: [
         { id: "d1", n: 1, stem: "Dalam game penalti, kalau bola masuk gawang, apa yang berubah di papan skor?", images: ["https://cdn-web-2.ruangguru.com/landing-pages/assets/60a01c7f-490b-4972-9ee0-1966e8b08a8b.png"], options: [{ label: "A", text: "Waktu bertambah", image: null }, { label: "B", text: "Gawangnya hilang", image: null }, { label: "C", text: "Skor bertambah", image: null }] },
         { id: "d2", n: 2, stem: "Mana kode yang membuat dayung paling cepat?", images: [], options: [{ label: "A", text: "", image: "https://cdn-web-2.ruangguru.com/landing-pages/assets/b7a6831d-07fb-49b9-aa30-0dc8f8565ee1.png" }, { label: "B", text: "", image: "https://cdn-web-2.ruangguru.com/landing-pages/assets/aa048b81-8722-4766-aebd-dc443d9e7dd4.png" }, { label: "C", text: "", image: "https://cdn-web-2.ruangguru.com/landing-pages/assets/d7c02708-4bbd-4361-8d3c-45cafe8b6a23.png" }] }
@@ -375,17 +383,18 @@
 
     async function api(query) {
       if (DEMO) {
-        if (query.action === "testSessions") return { ok: true, branches: DEMO_DATA.branches, sessions: DEMO_DATA.sessions };
+        if (query.action === "testSetup") return { ok: true, branches: DEMO_DATA.branches, coaches: DEMO_DATA.coaches, materi: DEMO_DATA.materi };
+        if (query.action === "testNames") return { ok: true, names: DEMO_DATA.names[query.branch] || [] };
         if (query.action === "testQuestions") {
-          const s = DEMO_DATA.sessions.find((x) => x.slotId === query.slotId);
-          return { ok: true, session: s, tes: query.tes, questions: DEMO_DATA.questions };
+          const m = DEMO_DATA.materi.find((x) => x.code === query.materi);
+          return { ok: true, materi: query.materi, materiLabel: m ? m.label : "", tes: query.tes, questions: DEMO_DATA.questions };
         }
       }
       const res = await fetch(GAS + "?" + new URLSearchParams(query).toString());
       return res.json();
     }
     async function post(body) {
-      if (DEMO) return { ok: true, benar: 1, total: DEMO_DATA.questions.length, skor: 50, coach: state.session.finalCoach };
+      if (DEMO) return { ok: true, benar: 1, total: DEMO_DATA.questions.length, skor: 50 };
       const res = await fetch(GAS, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) });
       return res.json();
     }
@@ -397,105 +406,118 @@
       $("clockDate").textContent = now.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" });
     }
 
-    function minutesNowWib() {
-      const p = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Jakarta" }).formatToParts(new Date());
-      return Number(p.find((x) => x.type === "hour").value) * 60 + Number(p.find((x) => x.type === "minute").value);
-    }
-    // Jarak (menit) dari jam sekarang ke rentang sesi. 0 = sedang berjalan (dengan toleransi 15 menit).
-    function timeGap(time) {
-      const m = String(time).match(/(\d{1,2})[.:](\d{2})\s*-\s*(\d{1,2})[.:](\d{2})/);
-      if (!m) return 9999;
-      const a = Number(m[1]) * 60 + Number(m[2]), e = Number(m[3]) * 60 + Number(m[4]), n = minutesNowWib();
-      if (n >= a - 15 && n <= e + 15) return 0;
-      return Math.min(Math.abs(n - a), Math.abs(n - e));
-    }
-    function isRunning(time) {
-      const m = String(time).match(/(\d{1,2})[.:](\d{2})\s*-\s*(\d{1,2})[.:](\d{2})/);
-      if (!m) return false;
-      const a = Number(m[1]) * 60 + Number(m[2]), b = Number(m[3]) * 60 + Number(m[4]), n = minutesNowWib();
-      return n >= a - 15 && n <= b + 15;
-    }
-
     /* Setup */
-    async function loadSessions() {
+    async function loadSetup() {
       try {
-        const data = await api({ action: "testSessions" });
-        if (!data.ok) throw new Error(data.message || "Gagal memuat sesi.");
-        state.sessions = data.sessions || [];
+        const data = await api({ action: "testSetup" });
+        if (!data.ok) throw new Error(data.message || "Gagal memuat data.");
         state.branches = data.branches || [];
+        state.coaches = data.coaches || [];
+        state.materiList = data.materi || [];
         const sel = $("selBranch");
-        if (!state.branches.length) {
-          sel.innerHTML = '<option value="">Belum ada sesi</option>';
-          showBanner("Belum ada sesi Holiday Program di jadwal.", false);
-          return;
-        }
+        if (!state.branches.length) { sel.innerHTML = '<option value="">Belum ada cabang</option>'; showBanner("Data cabang belum tersedia.", true); return; }
         sel.innerHTML = '<option value="">Pilih cabang…</option>' + state.branches.map((b) => `<option value="${esc(b)}">${esc(b)}</option>`).join("");
         sel.disabled = false;
+        renderMateri();
         const last = readLast();
-        if (last && state.branches.includes(last.branch)) { sel.value = last.branch; renderSessions(last.slotId); }
+        if (last) {
+          if (last.materi && !MATERI_PARAM) pickMateri(last.materi);
+          if (last.branch && state.branches.includes(last.branch)) { sel.value = last.branch; await onBranchChange(last.coach); }
+        }
         showBanner(DEMO ? "Mode demo: data contoh, tidak terhubung ke sheet." : "", false);
       } catch (err) {
         $("selBranch").innerHTML = '<option value="">Gagal memuat</option>';
-        showBanner("Tidak bisa memuat sesi: " + err.message, true);
+        showBanner("Tidak bisa memuat data: " + err.message, true);
       }
     }
     function readLast() { try { const o = JSON.parse(localStorage.getItem(LS_KEY) || "null"); return o && o.date === new Date().toDateString() ? o : null; } catch (_) { return null; } }
-    function saveLast() { try { localStorage.setItem(LS_KEY, JSON.stringify({ date: new Date().toDateString(), branch: $("selBranch").value, slotId: state.session ? state.session.slotId : "" })); } catch (_) {} }
-
-    function renderSessions(preselect) {
-      const branch = $("selBranch").value;
-      const box = $("sessions");
-      state.session = null;
-      updateCoach();
-      if (!branch) { box.innerHTML = '<div class="empty">Pilih cabang dulu.</div>'; updateStart(); return; }
-      const list = state.sessions.filter((s) => s.branch === branch).sort((a, b) => Number(!!b.isToday) - Number(!!a.isToday));
-      if (!list.length) { box.innerHTML = '<div class="empty">Belum ada sesi di cabang ini.</div>'; updateStart(); return; }
-      box.innerHTML = list.map((s) => {
-        const blocked = !s.finalCoach;
-        const live = s.isToday && isRunning(s.time);
-        return `<label class="pick${blocked ? " blocked" : ""}" data-slot="${esc(s.slotId)}">
-          <input type="radio" name="slot" value="${esc(s.slotId)}"${blocked ? " disabled" : ""}>
-          <div><strong>${s.dayDate && s.dayDate !== "-" ? esc(s.dayDate) + " · " : ""}${esc(s.time)}</strong><span class="sub">${esc(s.komponen)} · ${blocked ? "Coach Final belum ditetapkan" : esc(s.finalCoach)}</span></div>
-          ${live ? '<span class="pill pill-live">Sedang berlangsung</span>' : (s.isToday ? '<span class="pill pill-today">Hari ini</span>' : "")}
-        </label>`;
-      }).join("");
-      const usable = list.filter((s) => s.finalCoach && s.isToday);
-      // Auto-pilih sesi yang paling dekat dengan jam sekarang; kalau seri, pakai pilihan terakhir. Anak tetap bisa mengganti.
-      const want = usable.slice().sort((x, y) => (timeGap(x.time) - timeGap(y.time)) || (Number(y.slotId === preselect) - Number(x.slotId === preselect)))[0] || null;
-      if (want) pickSlot(want.slotId);
-      updateStart();
+    function saveLast() {
+      try {
+        const c = $("selCoach").value;
+        localStorage.setItem(LS_KEY, JSON.stringify({ date: new Date().toDateString(), branch: $("selBranch").value, coach: c && c !== OTHER ? c : "", materi: state.materi }));
+      } catch (_) {}
     }
-    function pickSlot(slotId) {
-      state.session = state.sessions.find((s) => s.slotId === slotId) || null;
-      document.querySelectorAll(".pick").forEach((el) => {
-        const on = el.dataset.slot === slotId;
+
+    function renderMateri() {
+      const box = $("materiBox");
+      const fixed = MATERI_PARAM && state.materiList.find((m) => m.code === MATERI_PARAM);
+      const list = fixed ? [fixed] : state.materiList;
+      box.classList.toggle("single", !!fixed);
+      box.innerHTML = list.map((m) => `<label class="pick" data-materi="${esc(m.code)}">
+          <input type="radio" name="materi" value="${esc(m.code)}"><div><strong>${esc(m.label)}</strong></div></label>`).join("");
+      if (fixed) pickMateri(fixed.code);
+    }
+    function pickMateri(code) {
+      const m = state.materiList.find((x) => x.code === code);
+      if (!m) return;
+      state.materi = m.code; state.materiLabel = m.label;
+      document.querySelectorAll("#materiBox .pick").forEach((el) => {
+        const on = el.dataset.materi === code;
         el.classList.toggle("on", on);
         const r = el.querySelector("input"); if (r) r.checked = on;
       });
-      updateCoach(); saveLast(); updateStart();
+      saveLast(); updateStart();
     }
-    function updateCoach() {
-      const c = state.session ? state.session.finalCoach : "";
-      $("coachCard").classList.toggle("show", !!c);
-      if (c) { $("coachName").textContent = c; $("coachAvatar").textContent = c.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase(); }
+
+    async function onBranchChange(preCoach) {
+      state.branch = $("selBranch").value;
+      const token = ++state.namesToken;
+      const selName = $("selName"), selCoach = $("selCoach");
+      $("nameManualWrap").hidden = true; $("coachManualWrap").hidden = true;
+      $("nameManual").value = ""; $("coachManual").value = "";
+      if (!state.branch) {
+        selName.innerHTML = '<option value="">Pilih cabang dulu</option>'; selName.disabled = true;
+        selCoach.innerHTML = '<option value="">Pilih cabang dulu</option>'; selCoach.disabled = true;
+        updateStart(); return;
+      }
+      renderCoaches(typeof preCoach === "string" ? preCoach : "");
+      selName.innerHTML = '<option value="">Memuat nama…</option>'; selName.disabled = true; updateStart();
+      try {
+        const data = await api({ action: "testNames", branch: state.branch });
+        if (token !== state.namesToken) return;
+        if (!data.ok) throw new Error(data.message || "Gagal memuat nama.");
+        state.names = data.names || [];
+      } catch (err) {
+        if (token !== state.namesToken) return;
+        state.names = [];
+        showBanner("Daftar nama tidak bisa dimuat. Pilih \"Nama aku tidak ditemukan\" lalu tulis namamu. (" + err.message + ")", true);
+      }
+      selName.innerHTML = '<option value="">Pilih namamu…</option>' + state.names.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join("") + `<option value="${OTHER}">Nama aku tidak ditemukan</option>`;
+      selName.disabled = false;
+      saveLast(); updateStart();
     }
+    function renderCoaches(preselect) {
+      const own = state.coaches.filter((c) => c.branch === state.branch);
+      const rest = state.coaches.filter((c) => c.branch !== state.branch);
+      const opt = (c) => `<option value="${esc(c.name)}">${esc(c.name)}</option>`;
+      $("selCoach").innerHTML = '<option value="">Pilih nama coach…</option>' + own.map(opt).join("") +
+        (rest.length ? `<optgroup label="Coach cabang lain">${rest.map(opt).join("")}</optgroup>` : "") +
+        `<option value="${OTHER}">Nama coach aku tidak ada</option>`;
+      $("selCoach").disabled = false;
+      if (preselect && state.coaches.some((c) => c.name === preselect)) $("selCoach").value = preselect;
+    }
+
+    function currentName() { return $("selName").value === OTHER ? $("nameManual").value.replace(/\s+/g, " ").trim() : $("selName").value; }
+    function currentCoach() { return $("selCoach").value === OTHER ? $("coachManual").value.replace(/\s+/g, " ").trim() : $("selCoach").value; }
     function updateStart() {
-      const ok = TES_VALID && !!state.session;
-      $("childName").disabled = !ok; $("childEmail").disabled = !ok;
-      $("btnStart").disabled = !(ok && $("childName").value.trim().length >= 2 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($("childEmail").value.trim()));
+      const ok = TES_VALID && !!state.branch && !!state.materi && currentName().length >= 2 && currentCoach().length >= 2;
+      $("btnStart").disabled = !ok;
     }
     function setupError(msg) { const e = $("setupErr"); e.textContent = msg; e.hidden = !msg; }
 
     async function startQuiz() {
       setupError("");
       state.tes = TES;
-      state.name = $("childName").value.trim();
-      state.email = $("childEmail").value.trim().toLowerCase();
+      state.name = currentName();
+      state.nameManual = $("selName").value === OTHER;
+      state.coach = currentCoach();
       $("btnStart").disabled = true; $("btnStart").textContent = "Memuat soal…";
       try {
-        const data = await api({ action: "testQuestions", slotId: state.session.slotId, tes: state.tes });
+        const data = await api({ action: "testQuestions", materi: state.materi, tes: state.tes });
         if (!data.ok) throw new Error(data.message || "Soal tidak bisa dimuat.");
         state.questions = data.questions; state.answers = {}; state.cur = 0;
+        state.materiLabel = data.materiLabel || state.materiLabel;
+        saveLast();
         beginQuiz();
       } catch (err) {
         setupError(err.message);
@@ -509,7 +531,7 @@
       state.inQuiz = true; state.startedAt = Date.now();
       $("qTes").textContent = state.tes === "pre" ? "Pre-test" : "Post-test";
       $("qWho").textContent = state.name;
-      $("qMateri").textContent = state.session.komponen;
+      $("qMateri").textContent = state.materiLabel;
       $("qlegend").textContent = "Hijau = sudah dijawab";
       clearInterval(state.timerId);
       state.timedOut = false;
@@ -581,7 +603,7 @@
       if (!auto && missing.length && !confirm(`Masih ada ${missing.length} soal belum dijawab (nomor ${missing.join(", ")}). Tetap kirim?`)) return;
       state.submitting = true; $("btnFinish").disabled = true; $("btnFinish").textContent = "Mengirim…";
       try {
-        const r = await post({ action: "submitTest", slotId: state.session.slotId, tes: state.tes, childName: state.name, childEmail: state.email, answers: state.answers, durationSec: Math.min(LIMIT_SEC, Math.round((Date.now() - state.startedAt) / 1000)) });
+        const r = await post({ action: "submitTest", tes: state.tes, materi: state.materi, branch: state.branch, childName: state.name, nameManual: state.nameManual, coach: state.coach, answers: state.answers, durationSec: Math.min(LIMIT_SEC, Math.round((Date.now() - state.startedAt) / 1000)) });
         if (!r.ok) { const e = $("submitErr"); e.textContent = r.message || "Gagal mengirim."; e.hidden = false; if (auto) { $("btnFinish").hidden = false; $("btnNext").hidden = true; } return; }
         clearInterval(state.timerId); state.inQuiz = false;
         $("dTes").textContent = state.tes === "pre" ? "Pre-test selesai" : "Post-test selesai";
@@ -597,14 +619,17 @@
       }
     }
     function nextKid() {
-      $("childName").value = ""; $("childEmail").value = ""; setupError(""); updateStart(); view("vSetup");
+      $("selName").value = ""; $("nameManual").value = ""; $("nameManualWrap").hidden = true;
+      setupError(""); updateStart(); view("vSetup");
     }
 
     /* Events */
-    $("selBranch").addEventListener("change", () => { renderSessions(); saveLast(); });
-    $("sessions").addEventListener("click", (e) => { const l = e.target.closest(".pick"); if (l && !l.classList.contains("blocked")) { e.preventDefault(); pickSlot(l.dataset.slot); } });
-    $("childName").addEventListener("input", updateStart);
-    $("childEmail").addEventListener("input", updateStart);
+    $("selBranch").addEventListener("change", onBranchChange);
+    $("selName").addEventListener("change", () => { $("nameManualWrap").hidden = $("selName").value !== OTHER; updateStart(); });
+    $("selCoach").addEventListener("change", () => { $("coachManualWrap").hidden = $("selCoach").value !== OTHER; saveLast(); updateStart(); });
+    $("nameManual").addEventListener("input", updateStart);
+    $("coachManual").addEventListener("input", updateStart);
+    $("materiBox").addEventListener("click", (e) => { const l = e.target.closest(".pick"); if (l) { e.preventDefault(); pickMateri(l.dataset.materi); } });
     $("btnStart").addEventListener("click", startQuiz);
     $("opts").addEventListener("click", (e) => {
       const z = e.target.closest(".zoomable"); if (z) { openLightbox(z.dataset.zoom, z.dataset.cap); return; }
@@ -639,7 +664,7 @@
       $("ruleTes").textContent = TES_LABEL;
       document.title = TES_LABEL + " Holiday Program | Code & Robo Champs";
       document.querySelector(".brand-title strong").textContent = TES_LABEL + " Holiday Program";
-      loadSessions();
+      loadSetup();
     }
   </script>
 </body>
