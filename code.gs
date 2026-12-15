@@ -8,7 +8,7 @@
  *   - Tab Cabang      : [Dec-26] - Class Data (2-row grouped SSOT layout, 20 kolom)
  *   - Tab Sistem      : _Sync_Schedule, _Log_Availability, _Log_Training (auto-hidden)
  * - SSOT 2 (Master)   : 1gn0LFna8A3FnXSROIhzFHyMjsvcXdqPDSr4hzX_3IHU (tab: Data_Coach)
- * - All Lead Schedule : 1L95EZpUTdzmBKqtGgG99jTHduD01J03ChaaxIVW8bIc (tab: Holiday Program Schedule)
+ * - Jadwal Sesi (SSOT 4): 1gHSmrPoXBt_Qsxoduq83hlSr6soi6DYUY6NPerVCa4s (tab: [DEC26]Class-Session)
  * - Drive Training    : 13ov5X2ZX27CZIgNgRz1_fqSxRySTihLu
  * - Drive Absen Kelas : 1USPWMdJh_TldVsLJvHn7u3AgtAzZiQEy
  */
@@ -24,12 +24,11 @@ const CONFIG = {
   LOG_TRAINING_SHEET: "_Log_Training",
 
   SSOT2_COACH_MASTER_ID: "1gn0LFna8A3FnXSROIhzFHyMjsvcXdqPDSr4hzX_3IHU",
-  ALL_LEAD_SCHEDULE_ID: "1L95EZpUTdzmBKqtGgG99jTHduD01J03ChaaxIVW8bIc",
-  ALL_LEAD_SCHEDULE_TAB: "Holiday Program Schedule",
-  ALL_LEAD_SCHEDULE_GID: 513044843,
-  // Tab tabel baru (1 baris = 1 sesi): header baris 3, data mulai baris 4, kolom A..K tampil, L..N tersembunyi
-  ALL_LEAD_HP_TABLE_TAB: "Jadwal Holiday Program Cabang",
-  ALL_LEAD_HP_TABLE_GID: 372893047,
+  // Sumber jadwal: SSOT 4 - Holiday Program, tab [DEC26]Class-Session (1 baris = 1 sesi):
+  // header baris 3, data mulai baris 4, kolom A..K tampil, L..N tersembunyi
+  SCHEDULE_SPREADSHEET_ID: "1gHSmrPoXBt_Qsxoduq83hlSr6soi6DYUY6NPerVCa4s",
+  SCHEDULE_TAB: "[DEC26]Class-Session",
+  SCHEDULE_TAB_GID: 826609856,
   HP_TABLE_HEADER_ROW: 3,
 
   TRAINING_DRIVE_FOLDER_ID: "13ov5X2ZX27CZIgNgRz1_fqSxRySTihLu",
@@ -164,7 +163,7 @@ function onOpen() {
       .addItem("2. Sync Jadwal & Master Coach Sekarang", "syncExternalData")
       .addItem("3. Refresh Coach Final di Class Data", "refreshClassAssignments")
       .addSeparator()
-      .addItem("Pasang Auto-Sync Tiap 15 Menit", "installSyncTrigger")
+      .addItem("Pasang Trigger Sync (15 Menit + Edit Jadwal)", "installSyncTrigger")
       .addToUi();
   } catch (_) {}
 }
@@ -184,9 +183,30 @@ function onEdit(e) {
 
 function installSyncTrigger() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
-    if (t.getHandlerFunction() === "syncExternalData") ScriptApp.deleteTrigger(t);
+    const fn = t.getHandlerFunction();
+    if (fn === "syncExternalData" || fn === "onScheduleSheetEdit") ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger("syncExternalData").timeBased().everyMinutes(15).create();
+  // Trigger dari SSOT 4: SA mengubah jadwal di [DEC26]Class-Session, sync jalan tanpa menunggu 15 menit
+  ScriptApp.newTrigger("onScheduleSheetEdit")
+    .forSpreadsheet(SpreadsheetApp.openById(CONFIG.SCHEDULE_SPREADSHEET_ID))
+    .onEdit().create();
+}
+
+// Installable onEdit untuk SSOT 4. Hanya kolom isian SA (A-G, baris data) yang memicu sync.
+// Tulisan dari script tidak memicu trigger ini, jadi tidak ada loop.
+function onScheduleSheetEdit(e) {
+  try {
+    if (!e || !e.range) return;
+    const sh = e.range.getSheet();
+    if (sh.getSheetId() !== CONFIG.SCHEDULE_TAB_GID && sh.getName() !== CONFIG.SCHEDULE_TAB) return;
+    if (e.range.getLastRow() <= CONFIG.HP_TABLE_HEADER_ROW || e.range.getColumn() > 7) return;
+    const lock = LockService.getScriptLock();
+    if (!lock.tryLock(25000)) return;
+    try { syncExternalData(); } finally { lock.releaseLock(); }
+  } catch (err) {
+    Logger.log("onScheduleSheetEdit: " + err);
+  }
 }
 
 /* ============================================================================
@@ -509,10 +529,10 @@ function composeHpDayDate(hari, tanggal) {
   return h + ", " + parseInt(d[1], 10) + " Desember";
 }
 
-// Baris tab Jadwal Holiday Program Cabang yang valid (punya cabang + Slot ID), lengkap dengan posisi barisnya.
+// Baris tab [DEC26]Class-Session yang valid (punya cabang + Slot ID), lengkap dengan posisi barisnya.
 function readHpTableRowsDetailed() {
-  const ext = SpreadsheetApp.openById(CONFIG.ALL_LEAD_SCHEDULE_ID);
-  const sh = getAllLeadSheetByTabOrGid(ext, CONFIG.ALL_LEAD_HP_TABLE_TAB, CONFIG.ALL_LEAD_HP_TABLE_GID);
+  const ext = SpreadsheetApp.openById(CONFIG.SCHEDULE_SPREADSHEET_ID);
+  const sh = getAllLeadSheetByTabOrGid(ext, CONFIG.SCHEDULE_TAB, CONFIG.SCHEDULE_TAB_GID);
   if (!sh) return { sheet: null, startR: 0, total: 0, vals: [], rows: [] };
   const startR = CONFIG.HP_TABLE_HEADER_ROW + 1;
   if (sh.getLastRow() < startR) return { sheet: sh, startR: startR, total: 0, vals: [], rows: [] };
@@ -573,7 +593,7 @@ function parseHpDateCell(rawVal, dispVal, tz) {
 }
 
 /**
- * Tab Jadwal Holiday Program Cabang adalah sumber jadwal. SA mengisi kolom Week, Cabang, Track, Sesi, Tanggal, Jam.
+ * Tab [DEC26]Class-Session adalah sumber jadwal. SA mengisi kolom Week, Cabang, Track, Sesi, Tanggal, Jam.
  * Script melengkapi Hari, Slot ID (unik, baris tambahan diberi akhiran -X2, -X3), dan kolom sistem L-N,
  * lalu memasang dropdown dan kalender supaya isian seragam.
  */
@@ -644,22 +664,13 @@ function prepareHpSourceTable(ext, table) {
     table.getRange(2, 1).setValue("1 baris = 1 sesi. SA mengisi kolom Week, Cabang, Track, Sesi, Tanggal, dan Jam (baris baru ditulis di bawah baris terakhir). Hari dan Slot ID terisi otomatis. Coach Lolos Training otomatis dari status Oke tim HQ. Coach Final diisi HQ. Kolom L-N untuk sistem (jangan diubah).");
   } catch (e) {}
 
-  // Tab lama disembunyikan satu kali, supaya SA tidak bingung memilih tab
-  const props = PropertiesService.getScriptProperties();
-  if (props.getProperty("hpLegacyHidden") !== "1") {
-    try {
-      const old = getAllLeadSheetByTabOrGid(ext, CONFIG.ALL_LEAD_SCHEDULE_TAB, CONFIG.ALL_LEAD_SCHEDULE_GID);
-      if (old && !old.isSheetHidden() && ext.getSheets().length > 1) old.hideSheet();
-      props.setProperty("hpLegacyHidden", "1");
-    } catch (e) { Logger.log("hide legacy tab: " + e); }
-  }
 }
 
-// Sumber jadwal = tab "Jadwal Holiday Program Cabang". Tab lama "Holiday Program Schedule" sudah tidak dibaca (disembunyikan).
+// Sumber jadwal = tab [DEC26]Class-Session di SSOT 4.
 function readScheduleFromAllLead() {
   try {
-    const ext = SpreadsheetApp.openById(CONFIG.ALL_LEAD_SCHEDULE_ID);
-    const table = getAllLeadSheetByTabOrGid(ext, CONFIG.ALL_LEAD_HP_TABLE_TAB, CONFIG.ALL_LEAD_HP_TABLE_GID);
+    const ext = SpreadsheetApp.openById(CONFIG.SCHEDULE_SPREADSHEET_ID);
+    const table = getAllLeadSheetByTabOrGid(ext, CONFIG.SCHEDULE_TAB, CONFIG.SCHEDULE_TAB_GID);
     if (table) prepareHpSourceTable(ext, table);
   } catch (err) {
     Logger.log("prepareHpSourceTable: " + err);
@@ -668,132 +679,10 @@ function readScheduleFromAllLead() {
   return slots.length ? deduplicateSlots(slots) : getFallbackHolidaySlots();
 }
 
-function readScheduleFromLegacyAllLead() {
-  const slots = [];
-  try {
-    const ext = SpreadsheetApp.openById(CONFIG.ALL_LEAD_SCHEDULE_ID);
-    let sh = ext.getSheetByName(CONFIG.ALL_LEAD_SCHEDULE_TAB);
-    if (!sh) {
-      const all = ext.getSheets();
-      for (let i = 0; i < all.length; i++) {
-        if (all[i].getSheetId() === CONFIG.ALL_LEAD_SCHEDULE_GID) { sh = all[i]; break; }
-      }
-    }
-    if (!sh || sh.getLastRow() < 2) return getFallbackHolidaySlots();
-
-    try { prepareLegacyDatePickers(ext, sh); } catch (pe) { Logger.log("Date picker setup warning: " + pe); }
-    const values = sh.getDataRange().getDisplayValues();
-    const rawValues = sh.getDataRange().getValues();
-    const tzLegacy = ext.getSpreadsheetTimeZone();
-    const cm = legacyColumnMap(values);
-    let currentWeek = "";
-
-    for (let r = 0; r < values.length; r++) {
-      const row = values[r];
-      const rawRow = rawValues[r];
-      const c0 = String(row[0] || "").trim();
-      const c1 = String(row[1] || "").trim();
-      const c0Lower = c0.toLowerCase();
-
-      if (c0Lower === "branch" || c0Lower === "cabang") {
-        currentWeek = formatWeekLabel(c1);
-        continue;
-      }
-      if (!currentWeek || !c0 || !/ - /.test(c0)) continue;
-      if (c0Lower === "holiday program schedule" || c0Lower === "builder" || c0Lower === "day 1") continue;
-
-      const pairs = [
-        { materi: "Builder Day 1", dayDate: legacyDayDateText(rawRow[cm.bd1], row[cm.bd1], tzLegacy), time: String(row[cm.bd1 + 1] || "").trim() },
-        { materi: "Builder Day 2", dayDate: legacyDayDateText(rawRow[cm.bd2], row[cm.bd2], tzLegacy), time: String(row[cm.bd2 + 1] || "").trim() },
-        { materi: "Engineer Day 1", dayDate: legacyDayDateText(rawRow[cm.ed1], row[cm.ed1], tzLegacy), time: String(row[cm.ed1 + 1] || "").trim() },
-        { materi: "Engineer Day 2", dayDate: legacyDayDateText(rawRow[cm.ed2], row[cm.ed2], tzLegacy), time: String(row[cm.ed2 + 1] || "").trim() }
-      ];
-
-      pairs.forEach(function (p) {
-        slots.push({
-          slotId: makeCleanSlotCode(c0, currentWeek, p.materi),
-          branch: c0,
-          week: currentWeek,
-          dayDate: p.dayDate || "-",
-          time: p.time || "Belum diatur",
-          materi: p.materi
-        });
-      });
-    }
-  } catch (err) {
-    Logger.log("Schedule sync warning: " + err);
-  }
-  return slots.length ? deduplicateSlots(slots) : getFallbackHolidaySlots();
-}
 
 const ID_DAY_NAMES = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jum'at", "Sabtu"];
 const ID_MONTH_NAMES = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 
-/** Tanggal di tab SA bisa berupa teks lama ("Senin, 14 Desember") atau tanggal asli dari kalender. */
-function legacyDayDateText(rawVal, displayVal, tz) {
-  if (rawVal instanceof Date) {
-    const p = Utilities.formatDate(rawVal, tz, "yyyy-M-d").split("-").map(Number);
-    const d = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
-    return ID_DAY_NAMES[d.getUTCDay()] + ", " + p[2] + " " + ID_MONTH_NAMES[p[1] - 1];
-  }
-  return String(displayVal || "").trim();
-}
-
-function parseLegacyDayDateText(txt, year) {
-  const m = String(txt || "").match(/(\d{1,2})\s+([A-Za-z]+)/);
-  if (!m) return null;
-  const mi = ID_MONTH_NAMES.findIndex(function (n) { return n.toLowerCase().indexOf(m[2].toLowerCase().slice(0, 3)) === 0; });
-  return mi === -1 ? null : { y: year, m: mi, d: Number(m[1]) };
-}
-
-/**
- * Pasang kalender (validasi tanggal) di kolom tanggal tab SA dan ubah teks lama jadi tanggal asli.
- * Aman dijalankan berulang: sel yang sudah tanggal hanya dipasangi ulang validasi dan formatnya.
- */
-function prepareLegacyDatePickers(ext, sh) {
-  const lastRow = sh.getLastRow();
-  if (lastRow < 2) return;
-  const disp = sh.getRange(1, 1, lastRow, 10).getDisplayValues();
-  const cm = legacyColumnMap(disp);
-  const tz = ext.getSpreadsheetTimeZone();
-  const sameTz = tz === Session.getScriptTimeZone();
-  const loc = String(ext.getSpreadsheetLocale() || "").toLowerCase();
-  const fmt = /^(id|in)/.test(loc) ? "dddd, d mmmm yyyy" : "ddd, d mmm yyyy";
-  const rule = SpreadsheetApp.newDataValidation().requireDate().setAllowInvalid(true)
-    .setHelpText("Klik dua kali untuk memilih tanggal dari kalender.").build();
-  let inBlock = false;
-  for (let r = 0; r < disp.length; r++) {
-    const c0 = String(disp[r][0] || "").trim();
-    const c0l = c0.toLowerCase();
-    if (c0l === "branch" || c0l === "cabang") { inBlock = true; continue; }
-    if (!inBlock || !c0 || !/ - /.test(c0)) continue;
-    [cm.bd1 + 1, cm.bd2 + 1, cm.ed1 + 1, cm.ed2 + 1].forEach(function (col) {
-      const cell = sh.getRange(r + 1, col);
-      const txt = String(disp[r][col - 1] || "").trim();
-      const cur = cell.getValue();
-      if (!(cur instanceof Date) && txt && txt !== "-") {
-        const p = parseLegacyDayDateText(txt, 2026);
-        if (p) cell.setValue(sameTz ? new Date(p.y, p.m, p.d) : new Date(Date.UTC(p.y, p.m, p.d, 12)));
-      }
-      cell.setDataValidation(rule);
-      cell.setNumberFormat(fmt);
-      // kolom Sesi di sebelah kanan tanggal: bersihkan sisa validasi tanggal dari versi sebelumnya
-      const sesi = sh.getRange(r + 1, col + 1);
-      if (sesi.getDataValidation()) sesi.clearDataValidations();
-      if (sesi.getNumberFormat() !== "@") sesi.setNumberFormat("@");
-    });
-  }
-}
-
-/** Posisi kolom tanggal (0-based) tiap Day. Dibaca dari baris sub-header "Day 1 / Sesi / Day 2 / Sesi" supaya tahan kalau kolom disisipkan atau dihapus. */
-function legacyColumnMap(disp) {
-  for (let r = 0; r < disp.length; r++) {
-    const pos = [];
-    disp[r].forEach(function (c, i) { if (String(c || "").trim().toLowerCase() === "day 1") pos.push(i); });
-    if (pos.length >= 2) return { bd1: pos[0], bd2: pos[0] + 2, ed1: pos[1], ed2: pos[1] + 2 };
-  }
-  return { bd1: 1, bd2: 3, ed1: 5, ed2: 7 };
-}
 
 function formatWeekLabel(raw) {
   const clean = String(raw || "").replace(/\s+/g, " ").trim();
@@ -1695,7 +1584,7 @@ function nowWibStr() {
 }
 
 /* ============================================================================
- * ALL LEAD: tab "Jadwal Holiday Program Cabang" (dibangun ulang dari jadwal SA) + kolom F/K tabel lama
+ * SSOT 4: tab [DEC26]Class-Session (jadwal sesi, ketersediaan coach, Coach Final)
  * ============================================================================ */
 
 const HP_WEEK_COLORS = ["#DCEBFA", "#DDF0DF", "#FFF1CC", "#F3E5F5"];
@@ -1714,22 +1603,6 @@ function maskPhone(raw) {
   return "+" + d.slice(0, 5) + "•••••" + d.slice(-4);
 }
 
-// Fallback nomor WA dari daftar manual di tab lama (kolom L ke kanan: nama, email, no.WA)
-function readWaFallbackByEmail(oldSheet) {
-  const map = {};
-  if (!oldSheet) return map;
-  const vals = oldSheet.getDataRange().getDisplayValues();
-  vals.forEach(function (row) {
-    for (let c = 11; c < row.length - 1; c++) {
-      const cell = String(row[c] || "").trim();
-      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cell)) {
-        const wa = normalizeWaNumber(row[c + 1]);
-        if (wa) map[cell.toLowerCase()] = wa;
-      }
-    }
-  });
-  return map;
-}
 
 function formatCoachLine(info, waByEmail) {
   const wa = normalizeWaNumber(info.phone) || waByEmail[String(info.email || "").toLowerCase()] || "";
@@ -1786,8 +1659,8 @@ function hpTimeParts(time) {
 function readCoachFinalMap() {
   const map = {};
   try {
-    const ext = SpreadsheetApp.openById(CONFIG.ALL_LEAD_SCHEDULE_ID);
-    const sh = getAllLeadSheetByTabOrGid(ext, CONFIG.ALL_LEAD_HP_TABLE_TAB, CONFIG.ALL_LEAD_HP_TABLE_GID);
+    const ext = SpreadsheetApp.openById(CONFIG.SCHEDULE_SPREADSHEET_ID);
+    const sh = getAllLeadSheetByTabOrGid(ext, CONFIG.SCHEDULE_TAB, CONFIG.SCHEDULE_TAB_GID);
     if (!sh || sh.getLastRow() <= CONFIG.HP_TABLE_HEADER_ROW) return map;
     const startR = CONFIG.HP_TABLE_HEADER_ROW + 1;
     sh.getRange(startR, 10, sh.getLastRow() - startR + 1, 2).getDisplayValues().forEach(function (r) {
@@ -1801,21 +1674,20 @@ function readCoachFinalMap() {
   return map;
 }
 
-// Mengisi kolom H (Coach Tersedia) dan I (Coach Lolos Training) di tab Jadwal Holiday Program Cabang.
+// Mengisi kolom H (Coach Tersedia) dan I (Coach Lolos Training) di tab [DEC26]Class-Session.
 // Kolom A-G dan K diisi SA, kolom J (Coach Final) diisi HQ. Fungsi ini tidak menimpa ketiganya,
 // kecuali Day 2 yang kosong disalin dari Coach Final Day 1 pada sesi yang sama.
 function writeCoachesToAllLead(coachSheet) {
   const result = { ok: false, tableRows: 0, legacyCells: 0, finalMap: {}, message: "" };
   try {
-    const ext = SpreadsheetApp.openById(CONFIG.ALL_LEAD_SCHEDULE_ID);
+    const ext = SpreadsheetApp.openById(CONFIG.SCHEDULE_SPREADSHEET_ID);
     const src = readHpTableRowsDetailed();
     const table = src.sheet;
-    if (!table) { result.message = "Tab Jadwal Holiday Program Cabang tidak ditemukan."; return result; }
-    if (!src.rows.length) { result.message = "Tab Jadwal Holiday Program Cabang kosong; tidak ada yang diubah."; return result; }
+    if (!table) { result.message = "Tab [DEC26]Class-Session tidak ditemukan."; return result; }
+    if (!src.rows.length) { result.message = "Tab [DEC26]Class-Session kosong; tidak ada yang diubah."; return result; }
 
     const infos = collectCoachInfos(coachSheet);
-    const oldSheet = getAllLeadSheetByTabOrGid(ext, CONFIG.ALL_LEAD_SCHEDULE_TAB, CONFIG.ALL_LEAD_SCHEDULE_GID);
-    const waByEmail = readWaFallbackByEmail(oldSheet);
+    const waByEmail = {};
     const infoByName = {};
     infos.forEach(function (c) { infoByName[c.name.toLowerCase()] = c; });
     const startR = src.startR;
@@ -1917,7 +1789,7 @@ function writeCoachesToAllLead(coachSheet) {
     result.ok = true;
     result.message = "Tabel jadwal terbarui.";
   } catch (err) {
-    result.message = "Gagal menulis ke All Lead: " + (err && err.message ? err.message : String(err));
+    result.message = "Gagal menulis ke SSOT 4: " + (err && err.message ? err.message : String(err));
     Logger.log(result.message);
   }
   return result;
