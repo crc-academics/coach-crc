@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tes Engineer Day 2 | Code &amp; Robo Champs</title>
+  <link rel="icon" href="../assets/Code_and_Robo_Champs_-_Logo_HD.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+  <style>
+    :root {
+      --navy: #144A8C;
+      --navy-ink: #0B3566;
+      --yellow: #FFC531;
+      --paper: #F6F4EF;
+      --ink: #0F172A;
+      --ink-2: #334155;
+      --ink-3: #5B6779;
+      --line: #E3E1DA;
+      --orange: #C2410C;
+      --green: #12673A;
+      --danger: #B91C1C;
+      --font-display: 'Poppins', system-ui, sans-serif;
+      --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+      --r-box: 24px;
+      --r-in: 16px;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 16px; }
+    body {
+      font-family: var(--font-body);
+      color: var(--ink);
+      line-height: 1.55;
+      min-height: 100vh;
+      min-height: 100dvh;
+      background-color: var(--paper);
+      background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.33 0 0 0 0 0.3 0 0 0 0.08 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"),
+        radial-gradient(rgba(20, 74, 140, 0.24) 1.3px, transparent 1.5px);
+      background-size: 180px 180px, 30px 30px;
+    }
+    h1, h2, h3 { font-family: var(--font-display); line-height: 1.2; letter-spacing: -0.015em; color: var(--navy-ink); }
+    button, select, input { font: inherit; color: inherit; }
+    button:not(:disabled), label.pick { cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: .5; }
+    :focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+
+    .bg-deco { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+    .poly { position: absolute; }
+    .p-mint { top: -60px; left: -140px; width: 520px; height: 400px; background: #CBE9DA; clip-path: polygon(0 0, 100% 0, 62% 100%, 0 78%); opacity: .72; }
+    .p-salmon { bottom: -80px; left: -60px; width: 420px; height: 360px; background: #F7D3C4; clip-path: polygon(0 22%, 78% 0, 100% 100%, 0 100%); opacity: .68; }
+    .p-blue { bottom: -100px; right: -80px; width: 520px; height: 400px; background: #CFE6F6; clip-path: polygon(30% 0, 100% 12%, 100% 100%, 0 100%); opacity: .76; }
+
+    /* Layout desktop: lebar, bukan kolom sempit */
+    .page { position: relative; z-index: 1; width: min(1360px, 100% - 64px); margin: 0 auto; padding: 24px 0 56px; }
+
+    .brand-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      background: #fff; border: 3px solid var(--navy); border-radius: 20px;
+      padding: 12px 22px; margin-bottom: 22px; box-shadow: 0 10px 24px rgba(11, 53, 102, .08);
+    }
+    .brand-left { display: flex; align-items: center; gap: 14px; }
+    .brand-left img { display: block; object-fit: contain; }
+    .brand-title strong { display: block; font-family: var(--font-display); font-size: 1.1rem; font-weight: 800; color: var(--navy-ink); line-height: 1.15; }
+    .brand-title small { display: block; font-size: .8rem; color: var(--ink-3); font-weight: 600; }
+    .clock { text-align: right; font-family: var(--font-display); font-weight: 700; color: var(--navy-ink); line-height: 1.25; }
+    .clock small { display: block; font-family: var(--font-body); font-weight: 600; color: var(--ink-3); font-size: .78rem; }
+
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font-family: var(--font-display); font-weight: 700; font-size: .75rem; white-space: nowrap; }
+    .pill-live { background: #D6F1E0; color: var(--green); }
+    .pill-yellow { background: #FFF1B8; color: var(--navy-ink); border: 2px solid var(--yellow); }
+    .pill-blue { background: #E6EFFA; color: var(--navy-ink); border: 2px solid var(--navy); }
+    .pill-dark { background: var(--navy-ink); color: #fff; }
+
+    .box { background: #E6EFFA; border: 3px solid var(--navy); border-radius: var(--r-box); padding: 24px 26px; }
+    .box.green { background: #E5F5EB; border-color: #1E9A55; }
+    .box.orange { background: #FFF2E3; border-color: #F07A1A; }
+    .inner { background: #fff; border-radius: var(--r-in); padding: 22px; }
+    .box-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .num { width: 38px; height: 38px; border-radius: 50%; background: var(--yellow); border: 2.5px solid var(--navy); color: var(--navy-ink); font-family: var(--font-display); font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+    .box-head h2 { font-size: 1.2rem; }
+    .box-head p { color: var(--ink-3); font-size: .85rem; font-weight: 500; }
+
+    /* Setup: dua kolom */
+    .setup { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+    .field { display: grid; gap: 6px; margin-bottom: 16px; }
+    .field label { font-family: var(--font-display); font-weight: 700; font-size: .85rem; color: var(--navy-ink); }
+    .control { width: 100%; min-height: 50px; padding: 10px 16px; border: 2.5px solid #C9D6E6; border-radius: 14px; background: #fff; font-size: 1rem; }
+    .control:focus { border-color: var(--navy); outline: none; box-shadow: 0 0 0 4px rgba(20, 74, 140, .15); }
+
+    /* Dropdown custom */
+    .dd { position: relative; }
+    .dd-btn { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; width: 100%; min-height: 52px; padding: 10px 16px; border: 2.5px solid #C9D6E6; border-radius: 14px; background: #fff; font-size: 1rem; }
+    .dd-btn:focus-visible, .dd.open .dd-btn { border-color: var(--navy); outline: none; box-shadow: 0 0 0 4px rgba(20, 74, 140, .15); }
+    .dd-btn:disabled { background: #F1F3F6; }
+    .dd-val { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dd-val.ph { color: var(--ink-3); }
+    .dd-chev { flex: none; width: 18px; height: 18px; color: var(--navy); transition: transform .15s; }
+    .dd.open .dd-chev { transform: rotate(180deg); }
+    .dd-panel { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 6px); background: #fff; border: 2.5px solid var(--navy); border-radius: 14px; box-shadow: 0 16px 36px rgba(11, 53, 102, .2); overflow: hidden; display: flex; flex-direction: column; max-height: 340px; }
+    .dd-search { margin: 10px 10px 6px; min-height: 46px; padding: 8px 14px; border: 2px solid #C9D6E6; border-radius: 12px; font-size: 1rem; width: calc(100% - 20px); }
+    .dd-search:focus { outline: none; border-color: var(--navy); }
+    .dd-list { list-style: none; overflow-y: auto; padding: 6px; overscroll-behavior: contain; }
+    .dd-opt { padding: 12px 14px; border-radius: 10px; font-weight: 600; color: var(--ink); cursor: pointer; line-height: 1.35; }
+    .dd-opt.active { background: #E6EFFA; }
+    .dd-opt[aria-selected="true"] { background: var(--navy); color: #fff; }
+    .dd-opt.special { margin-top: 6px; border: 2px dashed #C9D6E6; color: var(--navy-ink); }
+    .dd-opt.special.active { background: #FFF1B8; border-color: var(--yellow); }
+    .dd-empty { padding: 14px; color: var(--ink-3); font-size: .9rem; }
+    .dd-backdrop { position: fixed; inset: 0; z-index: 29; background: rgba(8, 20, 40, .45); }
+    .dd-sheet-head { display: none; }
+    .hint { font-size: .82rem; color: var(--ink-3); }
+    .err { color: var(--danger); font-size: .85rem; font-weight: 600; margin-top: 6px; }
+
+    .pick { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; padding: 14px 16px; border: 2.5px solid #D7D4CB; border-radius: 16px; background: #fff; }
+    .empty { padding: 22px; border: 2.5px dashed #C9D6E6; border-radius: 16px; text-align: center; color: var(--ink-3); background: #fff; }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 10px 28px; border-radius: 999px; border: 2px solid transparent; font-family: var(--font-display); font-weight: 700; font-size: 1rem; transition: transform .14s, background-color .14s; }
+    .btn:hover:not(:disabled) { transform: translateY(-1px); }
+    .btn-orange { background: var(--orange); color: #fff; }
+    .btn-orange:hover:not(:disabled) { background: #9A3412; }
+    .btn-navy { background: var(--navy); color: #fff; }
+    .btn-navy:hover:not(:disabled) { background: var(--navy-ink); }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-green:hover:not(:disabled) { background: #0D4E2B; }
+    .btn-ghost { background: #fff; color: var(--navy-ink); border-color: var(--navy); }
+    .btn-ghost:hover:not(:disabled) { background: #E6EFFA; }
+    .btn-wide { width: 100%; }
+
+    .banner { padding: 12px 16px; border-radius: 14px; border: 2px solid #FDBA74; background: #FFF7ED; color: #7C2D12; font-size: .9rem; margin-bottom: 18px; }
+    .banner.error { border-color: #FCA5A5; background: #FEF2F2; color: var(--danger); }
+
+    [hidden] { display: none !important; }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* Quiz: nav nomor | soal | tombol */
+    .quiz-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
+    .who { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .who b { font-family: var(--font-display); color: var(--navy-ink); font-size: 1.05rem; }
+    .timer { display: inline-flex; align-items: center; gap: 10px; padding: 6px 16px; border-radius: 999px; background: #fff; border: 2.5px solid var(--navy); font-family: var(--font-display); font-weight: 800; font-size: 1.35rem; color: var(--navy-ink); font-variant-numeric: tabular-nums; }
+    .timer small { font-family: var(--font-body); font-weight: 600; font-size: .75rem; color: var(--ink-3); }
+    .timer.warn { background: #FFF1B8; border-color: var(--yellow); }
+    .timer.danger { background: #FEF2F2; border-color: var(--danger); color: var(--danger); }
+    .rules { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+
+    /* Lightbox */
+    .lb { position: fixed; inset: 0; z-index: 50; background: rgba(8, 20, 40, .82); display: none; flex-direction: column; }
+    .lb.open { display: flex; }
+    .lb-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 22px; color: #fff; font-family: var(--font-display); font-weight: 700; }
+    .lb-bar .grp { display: flex; gap: 10px; align-items: center; }
+    .lb-btn { min-height: 44px; padding: 8px 18px; border-radius: 999px; border: 2px solid #fff; background: transparent; color: #fff; font-family: var(--font-display); font-weight: 700; }
+    .lb-btn:hover { background: rgba(255, 255, 255, .16); }
+    .lb-btn.primary { background: var(--yellow); border-color: var(--yellow); color: var(--navy-ink); }
+    .lb-stage { flex: 1; overflow: auto; display: grid; place-items: center; padding: 8px 22px 22px; }
+    .lb-stage img { background: #fff; border-radius: 12px; max-width: 94vw; max-height: calc(100vh - 110px); cursor: zoom-in; transition: none; }
+    .lb-stage.zoomed { place-items: start center; }
+    .lb-stage.zoomed img { max-width: none; max-height: none; width: 220%; cursor: zoom-out; }
+
+    .bar { height: 12px; border-radius: 999px; background: #CFE0F5; overflow: hidden; margin-bottom: 20px; border: 2px solid var(--navy); }
+    .bar i { display: block; height: 100%; background: var(--yellow); width: 0; transition: width .25s; }
+    .quiz { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 24px; align-items: start; }
+    .qnav { position: sticky; top: 16px; }
+    .qnav h3 { font-size: .95rem; margin-bottom: 12px; }
+    .qgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+    .qgrid button { aspect-ratio: 1; border-radius: 12px; border: 2.5px solid #D7D4CB; background: #fff; font-family: var(--font-display); font-weight: 800; color: var(--navy-ink); }
+    .qgrid button.done { background: #D6F1E0; border-color: #1E9A55; }
+    .qgrid button.cur { background: var(--navy); border-color: var(--navy); color: #fff; }
+    .qlegend { margin-top: 14px; font-size: .8rem; color: var(--ink-3); }
+
+    .qcard .qno { font-family: var(--font-display); font-weight: 800; font-size: .85rem; color: var(--ink-3); text-transform: uppercase; letter-spacing: .05em; }
+    .qstem { font-family: var(--font-display); font-weight: 700; font-size: 1.5rem; line-height: 1.35; color: var(--navy-ink); margin: 6px 0 18px; }
+    .qimgs { display: grid; gap: 12px; margin-bottom: 20px; }
+    .zoomable { position: relative; display: block; padding: 0; border: 2px solid var(--line); border-radius: 14px; background: #fff; overflow: hidden; width: 100%; cursor: zoom-in; }
+    .zoomable img { display: block; max-width: 100%; max-height: 380px; width: auto; margin: 0 auto; }
+    .zoomable:hover { border-color: var(--navy); }
+    .zoom-badge { position: absolute; right: 8px; top: 8px; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--navy-ink); color: #fff; box-shadow: 0 4px 12px rgba(11, 53, 102, .3); pointer-events: none; }
+    .zoom-badge svg { width: 20px; height: 20px; }
+    .opts { display: grid; gap: 12px; }
+    .opts.img { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .optcard { display: grid; gap: 10px; padding: 12px; border: 2.5px solid #D7D4CB; border-radius: 16px; background: #fff; }
+    .optcard.sel { border-color: var(--navy); background: #EEF4FC; box-shadow: 0 6px 16px rgba(20, 74, 140, .14); }
+    .optcard .zoomable img { max-height: 200px; }
+    .optcard .pickbtn { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; border-radius: 12px; border: 2.5px solid var(--navy); background: #fff; color: var(--navy-ink); font-family: var(--font-display); font-weight: 800; font-size: 1rem; }
+    .optcard .pickbtn:hover { background: #E6EFFA; }
+    .optcard.sel .pickbtn { background: var(--navy); color: #fff; }
+    .opt { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border: 2.5px solid #D7D4CB; border-radius: 16px; background: #fff; text-align: left; width: 100%; font-size: 1.1rem; font-weight: 600; transition: border-color .14s, background-color .14s; }
+    .opt:hover { border-color: var(--navy); }
+    .opt .key { flex: none; width: 38px; height: 38px; border-radius: 50%; background: #E6EFFA; color: var(--navy-ink); font-family: var(--font-display); font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+    .opt.sel { border-color: var(--navy); background: #EEF4FC; box-shadow: 0 6px 16px rgba(20, 74, 140, .14); }
+    .opt.sel .key { background: var(--navy); color: #fff; }
+    .qfoot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 22px; }
+    .kbd { font-size: .8rem; color: var(--ink-3); }
+    kbd { padding: 1px 7px; border: 1.5px solid #C9D6E6; border-bottom-width: 3px; border-radius: 6px; background: #fff; font-family: var(--font-body); font-weight: 700; }
+
+    .result { max-width: 760px; margin: 40px auto 0; text-align: center; }
+    .score { font-family: var(--font-display); font-weight: 900; font-size: 6rem; line-height: 1; color: var(--navy-ink); margin: 6px 0; }
+    .score small { font-size: 2rem; color: var(--ink-3); }
+    .result p { color: var(--ink-2); font-size: 1.1rem; }
+    .result .row { display: flex; gap: 12px; justify-content: center; margin-top: 26px; flex-wrap: wrap; }
+
+    @media (max-width: 1000px) {
+      .page { width: calc(100% - 32px); }
+      .setup, .quiz { grid-template-columns: 1fr; }
+      .qnav { position: static; }
+    }
+    @media (max-width: 700px) {
+      body { background-size: 180px 180px, 24px 24px; }
+      .p-mint { width: 300px; height: 240px; left: -110px; }
+      .p-salmon { width: 260px; height: 220px; }
+      .p-blue { width: 300px; height: 240px; }
+      .page { width: calc(100% - 24px); padding: 12px 0 28px; }
+      .brand-bar { padding: 10px 12px; border-width: 2.5px; border-radius: 16px; margin-bottom: 14px; gap: 10px; }
+      .brand-left { gap: 10px; min-width: 0; }
+      .brand-left img:first-child { display: none; }
+      .brand-title { min-width: 0; }
+      .brand-title strong { font-size: .95rem; }
+      .brand-title small { display: none; }
+      .clock { font-size: .95rem; white-space: nowrap; }
+      .clock small { display: none; }
+      .box { padding: 14px; border-width: 2.5px; border-radius: 20px; }
+      .inner { padding: 16px; border-radius: 14px; }
+      .setup { gap: 16px; }
+      .box-head h2 { font-size: 1.1rem; }
+      .btn { min-height: 54px; }
+      .banner { font-size: .85rem; }
+
+      /* Dropdown jadi bottom sheet di layar kecil */
+      .dd.open .dd-backdrop { display: block; }
+      .dd-panel { position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 31; border-width: 3px 0 0; border-radius: 22px 22px 0 0; max-height: min(78vh, 560px); padding-bottom: env(safe-area-inset-bottom); }
+      .dd-sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 4px; font-family: var(--font-display); font-weight: 800; color: var(--navy-ink); }
+      .dd-sheet-head button { min-height: 40px; padding: 4px 14px; border-radius: 999px; border: 2px solid var(--navy); background: #fff; font-weight: 700; color: var(--navy-ink); }
+      .dd-opt { padding: 15px 14px; font-size: 1.02rem; }
+
+      /* Soal */
+      .quiz-top { position: sticky; top: 0; z-index: 6; flex-wrap: nowrap; margin: -4px -6px 12px; padding: 8px 6px; background: rgba(246, 244, 239, .95); backdrop-filter: blur(6px); gap: 8px; }
+      .who { gap: 8px; min-width: 0; flex-wrap: nowrap; }
+      .who b { font-size: .95rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      #qMateri { display: none; }
+      .timer { flex: none; }
+      .timer { padding: 4px 12px; font-size: 1.15rem; }
+      .timer small { display: none; }
+      .bar { margin-bottom: 12px; height: 10px; }
+      .quiz { gap: 12px; }
+      .qnav { padding: 10px; }
+      .qnav h3, .qlegend { display: none; }
+      .qgrid { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scroll-snap-type: x proximity; }
+      .qgrid button { flex: none; width: 44px; height: 44px; aspect-ratio: auto; scroll-snap-align: center; }
+      .qstem { font-size: 1.2rem; margin-bottom: 14px; }
+      .zoomable img { max-height: 260px; }
+      .opts.img { grid-template-columns: 1fr; }
+      .optcard .zoomable img { max-height: 180px; }
+      .opt { padding: 14px; font-size: 1.02rem; min-height: 58px; }
+      .qfoot { position: sticky; bottom: 0; z-index: 5; margin: 18px -16px -16px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: #fff; border-top: 2px solid var(--line); border-radius: 0 0 14px 14px; display: grid; grid-template-columns: 1fr 1fr; }
+      .qfoot > span:not(.kbd) { display: contents; }
+      .qfoot .btn { width: 100%; padding-left: 10px; padding-right: 10px; font-size: .95rem; white-space: nowrap; }
+      .kbd { display: none; }
+      .result { margin-top: 16px; }
+      .score { font-size: 4.2rem; }
+      .score small { font-size: 1.5rem; }
+      .lb-bar { padding: 10px 12px; flex-wrap: wrap; }
+      .lb-stage { padding: 6px 10px 14px; }
+      .lb-stage.zoomed img { width: 260%; }
+    }
+    @media (hover: none) { .kbd { display: none; } }
+    @media (min-width: 701px) and (max-width: 1000px) { .opts.img { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+  </style>
+</head>
+<body>
+  <div class="bg-deco" aria-hidden="true">
+    <span class="poly p-mint"></span><span class="poly p-salmon"></span><span class="poly p-blue"></span>
+  </div>
+
+  <main class="page">
+    <header class="brand-bar">
+      <div class="brand-left">
+        <img src="../assets/ruangguru-logo-color.png" width="46" height="26" alt="Ruangguru">
+        <img src="../assets/Code_and_Robo_Champs_-_Logo_HD.png" width="48" height="40" alt="Code and Robo Champs">
+        <div class="brand-title">
+          <strong id="brandTitle">Tes Engineer Day 2</strong>
+          <small>Holiday Program · Code &amp; Robo Champs</small>
+        </div>
+      </div>
+      <div class="clock"><span id="clockTime">--.--</span><small id="clockDate">&nbsp;</small></div>
+    </header>
+
+    <div id="banner" class="banner" hidden></div>
+
+    <!-- 1. SETUP -->
+    <section id="vSetup" class="view active" aria-label="Persiapan tes">
+      <div class="setup">
+        <div class="box">
+          <div class="box-head">
+            <span class="num">1</span>
+            <div><h2>Cabang dan nama</h2><p>Pilih cabang, lalu cari namamu di daftar.</p></div>
+          </div>
+          <div class="inner">
+            <div class="field">
+              <label id="lbBranch">Cabang</label>
+              <div class="dd" id="ddBranch" data-labelledby="lbBranch" data-ph="Pilih cabang…"></div>
+            </div>
+            <div class="field">
+              <label id="lbName">Nama kamu</label>
+              <div class="dd" id="ddName" data-labelledby="lbName" data-ph="Pilih cabang dulu" data-search="Cari namamu…"></div>
+            </div>
+            <div class="field" id="nameManualWrap" hidden>
+              <label for="nameManual">Tulis namamu</label>
+              <input id="nameManual" class="control" type="text" autocomplete="off" placeholder="Nama lengkap">
+              <span class="hint">Namamu belum ada di daftar, jadi tulis sendiri di sini.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="box orange">
+          <div class="box-head">
+            <span class="num">2</span>
+            <div><h2>Coach kelasmu</h2><p>Pilih nama coach yang mengajar di cabangmu.</p></div>
+          </div>
+          <div class="inner">
+            <div class="field">
+              <label id="lbCoach">Nama coach</label>
+              <div class="dd" id="ddCoach" data-labelledby="lbCoach" data-ph="Pilih cabang dulu"></div>
+            </div>
+            <div class="field" id="coachManualWrap" hidden>
+              <label for="coachManual">Tulis nama coach</label>
+              <input id="coachManual" class="control" type="text" autocomplete="off" placeholder="Nama coach">
+            </div>
+            <div class="rules">
+              <span class="pill pill-dark" id="ruleTes">-</span>
+              <span class="pill pill-blue">Engineer Day 2</span>
+              <span class="pill pill-yellow">Waktu maksimal 20 menit</span>
+            </div>
+            <div id="setupErr" class="err" hidden></div>
+            <button id="btnStart" class="btn btn-orange btn-wide" disabled>Mulai mengerjakan soal</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. QUIZ -->
+    <section id="vQuiz" class="view" aria-label="Mengerjakan soal">
+      <div class="quiz-top">
+        <div class="who">
+          <span class="pill pill-dark" id="qTes">Pre-test</span>
+          <b id="qWho">-</b>
+          <span class="pill pill-yellow" id="qMateri">-</span>
+        </div>
+        <div class="timer" id="timer" aria-label="Sisa waktu">20:00 <small>sisa waktu</small></div>
+      </div>
+      <div class="bar" aria-hidden="true"><i id="barFill"></i></div>
+      <div class="quiz">
+        <aside class="box qnav">
+          <h3>Nomor soal</h3>
+          <div class="qgrid" id="qgrid"></div>
+          <p class="qlegend" id="qlegend"></p>
+        </aside>
+        <div class="box green qcard">
+          <div class="inner">
+            <div class="qno" id="qno">Soal 1 dari 15</div>
+            <h2 class="qstem" id="qstem"></h2>
+            <div class="qimgs" id="qimgs"></div>
+            <div class="opts" id="opts" role="radiogroup" aria-label="Pilihan jawaban"></div>
+            <div class="qfoot">
+              <button class="btn btn-ghost" id="btnPrev">← Sebelumnya</button>
+              <span class="kbd">Tekan <kbd>A</kbd> <kbd>B</kbd> <kbd>C</kbd> untuk memilih, <kbd>←</kbd> <kbd>→</kbd> pindah soal</span>
+              <span>
+                <button class="btn btn-navy" id="btnNext">Berikutnya →</button>
+                <button class="btn btn-green" id="btnFinish" hidden>Selesai dan kirim</button>
+              </span>
+            </div>
+            <div id="submitErr" class="err" hidden></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. HASIL -->
+    <section id="vDone" class="view" aria-label="Hasil tes">
+      <div class="box green result">
+        <div class="inner">
+          <span class="pill pill-live" id="dTes">Tes selesai</span>
+          <h2 id="dTitle" style="margin-top:10px">Terima kasih!</h2>
+          <div class="score" id="dScore" hidden></div>
+          <p id="dSub"></p>
+          <div class="row">
+            <button class="btn btn-orange" id="btnNextKid">Anak berikutnya</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="lb" class="lb" role="dialog" aria-modal="true" aria-label="Gambar diperbesar">
+    <div class="lb-bar">
+      <span id="lbCap">Gambar</span>
+      <div class="grp">
+        <button type="button" class="lb-btn" id="lbZoom">Perbesar lagi</button>
+        <button type="button" class="lb-btn primary" id="lbClose">Tutup (Esc)</button>
+      </div>
+    </div>
+    <div class="lb-stage" id="lbStage"><img id="lbImg" alt=""></div>
+  </div>
+
+  <script>
+    "use strict";
+    const DEFAULT_GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwd0ttwGzvtvzX42ZHaCsIpN8QUVP9_h3AI6P5RqvW_XQ6xMBTZejVdb5GojewkyE-j/exec";
+    const params = new URLSearchParams(location.search);
+    const GAS = (params.get("gas") || DEFAULT_GAS_WEB_APP_URL).trim();
+    const DEMO = params.get("demo") === "1";
+    const SHOW_SCORE = true;
+    const LS_KEY = "crc-tes-last";
+    const TES = (params.get("tes") || "").toLowerCase();
+    const TES_VALID = TES === "pre" || TES === "post";
+    const TES_LABEL = TES === "pre" ? "Pre-test" : "Post-test";
+    const LIMIT_SEC = 20 * 60;
+    const MAG_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M11 8v6M8 11h6"/></svg>';
+
+    const $ = (id) => document.getElementById(id);
+    const MATERI = "ED2";
+    const MATERI_LABEL = "Engineer Day 2";
+    const OTHER = "__other__";
+    const state = { branches: [], coaches: [], names: [], branch: "", tes: TES, namesToken: 0, questions: [], answers: {}, cur: 0, startedAt: 0, timerId: null, inQuiz: false, submitting: false };
+
+    const DEMO_DATA = {
+      branches: ["Bekasi - Summarecon Plus", "Bogor - Air Mancur Plus", "Tangerang Selatan - Bintaro Plus"],
+      coaches: [{ name: "Lidya Nur Hayati", branch: "Bekasi - Summarecon Plus" }, { name: "Riko Ade Sanjaya", branch: "Tangerang Selatan - Bintaro Plus" }, { name: "Nafis Lailatur Rohmah", branch: "Tangerang Selatan - Bintaro Plus" }],
+      materi: [{ code: "BD1", label: "Builder Day 1" }, { code: "BD2", label: "Builder Day 2" }, { code: "ED1", label: "Engineer Day 1" }, { code: "ED2", label: "Engineer Day 2" }],
+      names: { "Tangerang Selatan - Bintaro Plus": ["Kian", "Kinantara Putra Anfield", "Sulthan Arrafi Wahyu Dinata", "Yesmina Iyes"], "Bekasi - Summarecon Plus": ["Aiden Habibie Akbari"], "Bogor - Air Mancur Plus": ["Jollene Agatha"] },
+      questions: [
+        { id: "d1", n: 1, stem: "Dalam game penalti, kalau bola masuk gawang, apa yang berubah di papan skor?", images: ["https://cdn-web-2.ruangguru.com/landing-pages/assets/60a01c7f-490b-4972-9ee0-1966e8b08a8b.png"], options: [{ label: "A", text: "Waktu bertambah", image: null }, { label: "B", text: "Gawangnya hilang", image: null }, { label: "C", text: "Skor bertambah", image: null }] },
+        { id: "d2", n: 2, stem: "Mana kode yang membuat dayung paling cepat?", images: [], options: [{ label: "A", text: "", image: "https://cdn-web-2.ruangguru.com/landing-pages/assets/b7a6831d-07fb-49b9-aa30-0dc8f8565ee1.png" }, { label: "B", text: "", image: "https://cdn-web-2.ruangguru.com/landing-pages/assets/aa048b81-8722-4766-aebd-dc443d9e7dd4.png" }, { label: "C", text: "", image: "https://cdn-web-2.ruangguru.com/landing-pages/assets/d7c02708-4bbd-4361-8d3c-45cafe8b6a23.png" }] }
+      ]
+    };
+
+    function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+    function showBanner(msg, isError) { const b = $("banner"); b.textContent = msg; b.className = "banner" + (isError ? " error" : ""); b.hidden = !msg; }
+    function view(name) { ["vSetup", "vQuiz", "vDone"].forEach((id) => $(id).classList.toggle("active", id === name)); window.scrollTo(0, 0); }
+
+    async function api(query) {
+      if (DEMO) {
+        if (query.action === "testSetup") return { ok: true, branches: DEMO_DATA.branches, coaches: DEMO_DATA.coaches, materi: DEMO_DATA.materi };
+        if (query.action === "testNames") return { ok: true, names: DEMO_DATA.names[query.branch] || [] };
+        if (query.action === "testQuestions") {
+          const m = DEMO_DATA.materi.find((x) => x.code === query.materi);
+          return { ok: true, materi: query.materi, materiLabel: m ? m.label : "", tes: query.tes, questions: DEMO_DATA.questions };
+        }
+      }
+      const res = await fetch(GAS + "?" + new URLSearchParams(query).toString());
+      return res.json();
+    }
+    async function post(body) {
+      if (DEMO) return { ok: true, benar: 1, total: DEMO_DATA.questions.length, skor: 50 };
+      const res = await fetch(GAS, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) });
+      return res.json();
+    }
+
+    /* Jam di header */
+    function tickClock() {
+      const now = new Date();
+      $("clockTime").textContent = now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" }).replace(":", ".") + " WIB";
+      $("clockDate").textContent = now.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" });
+    }
+
+    /* Dropdown custom (bukan <select> bawaan) */
+    const CHEV = '<svg class="dd-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+    let openDD = null;
+    function createDD(root, onChange) {
+      const ph = root.dataset.ph || "Pilih…";
+      const searchPh = root.dataset.search || "";
+      const uid = root.id;
+      root.innerHTML = `<button type="button" class="dd-btn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="${esc(root.dataset.labelledby)} ${uid}-val" disabled><span class="dd-val ph" id="${uid}-val"></span>${CHEV}</button>
+        <div class="dd-backdrop" hidden></div>
+        <div class="dd-panel" hidden>
+          <div class="dd-sheet-head"><span>${esc(root.dataset.sheet || "Pilih")}</span><button type="button" class="dd-close">Tutup</button></div>
+          ${searchPh ? `<input class="dd-search" type="search" autocomplete="off" placeholder="${esc(searchPh)}" aria-label="${esc(searchPh)}">` : ""}
+          <ul class="dd-list" role="listbox" tabindex="-1" aria-labelledby="${esc(root.dataset.labelledby)}"></ul>
+        </div>`;
+      const btn = root.querySelector(".dd-btn"), val = root.querySelector(".dd-val"), panel = root.querySelector(".dd-panel");
+      const backdrop = root.querySelector(".dd-backdrop"), list = root.querySelector(".dd-list"), search = root.querySelector(".dd-search");
+      const dd = { options: [], value: "", active: -1, placeholder: ph, onChange };
+      let shown = [];
+      function paintValue() {
+        const o = dd.options.find((x) => x.value === dd.value);
+        val.textContent = o ? o.label : dd.placeholder;
+        val.classList.toggle("ph", !o);
+      }
+      function paintList() {
+        const q = search ? search.value.trim().toLowerCase() : "";
+        shown = dd.options.filter((o) => o.special || !q || o.label.toLowerCase().includes(q));
+        list.innerHTML = shown.length ? shown.map((o, i) =>
+          `<li role="option" id="${uid}-o${i}" class="dd-opt${o.special ? " special" : ""}${i === dd.active ? " active" : ""}" data-i="${i}" aria-selected="${o.value === dd.value}">${esc(o.label)}</li>`).join("")
+          : '<li class="dd-empty">Tidak ada yang cocok.</li>';
+        if (dd.active >= 0) btn.setAttribute("aria-activedescendant", `${uid}-o${dd.active}`);
+      }
+      function setActive(i, scroll) {
+        dd.active = Math.max(0, Math.min(shown.length - 1, i));
+        list.querySelectorAll(".dd-opt").forEach((el, k) => el.classList.toggle("active", k === dd.active));
+        const el = list.children[dd.active]; if (el && scroll !== false) el.scrollIntoView({ block: "nearest" });
+      }
+      function open() {
+        if (btn.disabled) return;
+        if (openDD && openDD !== dd) openDD.close();
+        openDD = dd;
+        root.classList.add("open"); btn.setAttribute("aria-expanded", "true");
+        panel.hidden = false; backdrop.hidden = false;
+        if (search) search.value = "";
+        dd.active = Math.max(0, dd.options.findIndex((o) => o.value === dd.value));
+        paintList(); setActive(dd.active);
+        if (search && !matchMedia("(hover: none)").matches) search.focus(); else list.focus({ preventScroll: true });
+      }
+      function close(refocus) {
+        root.classList.remove("open"); btn.setAttribute("aria-expanded", "false");
+        panel.hidden = true; backdrop.hidden = true;
+        if (openDD === dd) openDD = null;
+        if (refocus) btn.focus();
+      }
+      function choose(i) {
+        const o = shown[i]; if (!o) return;
+        dd.value = o.value; paintValue(); close(true);
+        if (dd.onChange) dd.onChange(o.value, o);
+      }
+      btn.addEventListener("click", () => (root.classList.contains("open") ? close(true) : open()));
+      backdrop.addEventListener("click", () => close(true));
+      root.querySelector(".dd-close").addEventListener("click", () => close(true));
+      list.addEventListener("click", (e) => { const li = e.target.closest(".dd-opt"); if (li) choose(Number(li.dataset.i)); });
+      list.addEventListener("mousemove", (e) => { const li = e.target.closest(".dd-opt"); if (li && Number(li.dataset.i) !== dd.active) setActive(Number(li.dataset.i), false); });
+      if (search) search.addEventListener("input", () => { dd.active = 0; paintList(); setActive(0); });
+      root.addEventListener("keydown", (e) => {
+        const isOpen = root.classList.contains("open");
+        if (!isOpen && (e.key === "ArrowDown" || e.key === "ArrowUp") && document.activeElement === btn) { e.preventDefault(); open(); return; }
+        if (!isOpen) return;
+        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(true); }
+        else if (e.key === "ArrowDown") { e.preventDefault(); setActive(dd.active + 1); }
+        else if (e.key === "ArrowUp") { e.preventDefault(); setActive(dd.active - 1); }
+        else if (e.key === "Enter") { e.preventDefault(); choose(dd.active); }
+        else if (e.key === "Tab") close(false);
+      });
+      dd.setOptions = (opts, keep) => { dd.options = opts; if (!keep || !opts.some((o) => o.value === dd.value)) dd.value = ""; paintValue(); };
+      dd.setValue = (v) => { dd.value = v; paintValue(); };
+      dd.setDisabled = (d) => { btn.disabled = !!d; };
+      dd.setPlaceholder = (t) => { dd.placeholder = t; paintValue(); };
+      dd.close = close;
+      paintValue();
+      return dd;
+    }
+    document.addEventListener("click", (e) => { if (openDD && !e.target.closest(".dd")) openDD.close(false); });
+
+    const ddBranch = createDD($("ddBranch"), () => onBranchChange());
+    const ddName = createDD($("ddName"), (v) => { $("nameManualWrap").hidden = v !== OTHER; updateStart(); });
+    const ddCoach = createDD($("ddCoach"), (v) => { $("coachManualWrap").hidden = v !== OTHER; saveLast(); updateStart(); });
+
+    /* Setup */
+    async function loadSetup() {
+      try {
+        const data = await api({ action: "testSetup" });
+        if (!data.ok) throw new Error(data.message || "Gagal memuat data.");
+        state.branches = data.branches || [];
+        state.coaches = data.coaches || [];
+        if (!state.branches.length) { ddBranch.setPlaceholder("Belum ada cabang"); showBanner("Data cabang belum tersedia.", true); return; }
+        ddBranch.setOptions(state.branches.map((b) => ({ value: b, label: b })));
+        ddBranch.setPlaceholder("Pilih cabang…"); ddBranch.setDisabled(false);
+        const last = readLast();
+        if (last && last.branch && state.branches.includes(last.branch)) { ddBranch.setValue(last.branch); await onBranchChange(last.coach); }
+        showBanner(DEMO ? "Mode demo: data contoh, tidak terhubung ke sheet." : "", false);
+      } catch (err) {
+        ddBranch.setPlaceholder("Gagal memuat");
+        showBanner("Tidak bisa memuat data: " + err.message, true);
+      }
+    }
+    function readLast() { try { const o = JSON.parse(localStorage.getItem(LS_KEY) || "null"); return o && o.date === new Date().toDateString() ? o : null; } catch (_) { return null; } }
+    function saveLast() {
+      try { localStorage.setItem(LS_KEY, JSON.stringify({ date: new Date().toDateString(), branch: ddBranch.value, coach: ddCoach.value && ddCoach.value !== OTHER ? ddCoach.value : "" })); } catch (_) {}
+    }
+
+    async function onBranchChange(preCoach) {
+      state.branch = ddBranch.value;
+      const token = ++state.namesToken;
+      $("nameManualWrap").hidden = true; $("coachManualWrap").hidden = true;
+      $("nameManual").value = ""; $("coachManual").value = "";
+      if (!state.branch) {
+        ddName.setOptions([]); ddName.setPlaceholder("Pilih cabang dulu"); ddName.setDisabled(true);
+        ddCoach.setOptions([]); ddCoach.setPlaceholder("Pilih cabang dulu"); ddCoach.setDisabled(true);
+        updateStart(); return;
+      }
+      renderCoaches(typeof preCoach === "string" ? preCoach : "");
+      ddName.setOptions([]); ddName.setPlaceholder("Memuat nama…"); ddName.setDisabled(true); updateStart();
+      try {
+        const data = await api({ action: "testNames", branch: state.branch });
+        if (token !== state.namesToken) return;
+        if (!data.ok) throw new Error(data.message || "Gagal memuat nama.");
+        state.names = data.names || [];
+      } catch (err) {
+        if (token !== state.namesToken) return;
+        state.names = [];
+        showBanner("Daftar nama tidak bisa dimuat. Pilih \"Nama aku tidak ditemukan\" lalu tulis namamu. (" + err.message + ")", true);
+      }
+      ddName.setOptions(state.names.map((n) => ({ value: n, label: n })).concat([{ value: OTHER, label: "Nama aku tidak ditemukan", special: true }]));
+      ddName.setPlaceholder("Pilih namamu…"); ddName.setDisabled(false);
+      saveLast(); updateStart();
+    }
+    // Hanya coach yang ditetapkan di cabang ini (Cabang Utama di Coach Data). Opsi tulis manual jadi jalan terakhir.
+    function renderCoaches(preselect) {
+      const own = state.coaches.filter((c) => c.branch === state.branch);
+      ddCoach.setOptions(own.map((c) => ({ value: c.name, label: c.name })).concat([{ value: OTHER, label: "Nama coach aku tidak ada", special: true }]));
+      ddCoach.setPlaceholder("Pilih nama coach…"); ddCoach.setDisabled(false);
+      if (preselect && own.some((c) => c.name === preselect)) ddCoach.setValue(preselect);
+    }
+
+    function currentName() { return ddName.value === OTHER ? $("nameManual").value.replace(/\s+/g, " ").trim() : ddName.value; }
+    function currentCoach() { return ddCoach.value === OTHER ? $("coachManual").value.replace(/\s+/g, " ").trim() : ddCoach.value; }
+    function updateStart() {
+      $("btnStart").disabled = !(TES_VALID && !!state.branch && currentName().length >= 2 && currentCoach().length >= 2);
+    }
+    function setupError(msg) { const e = $("setupErr"); e.textContent = msg; e.hidden = !msg; }
+
+    async function startQuiz() {
+      setupError("");
+      state.tes = TES;
+      state.name = currentName();
+      state.nameManual = ddName.value === OTHER;
+      state.coach = currentCoach();
+      $("btnStart").disabled = true; $("btnStart").textContent = "Memuat soal…";
+      try {
+        const data = await api({ action: "testQuestions", materi: MATERI, tes: state.tes });
+        if (!data.ok) throw new Error(data.message || "Soal tidak bisa dimuat.");
+        state.questions = data.questions; state.answers = {}; state.cur = 0;
+        saveLast();
+        beginQuiz();
+      } catch (err) {
+        setupError(err.message);
+      } finally {
+        $("btnStart").textContent = "Mulai mengerjakan soal"; updateStart();
+      }
+    }
+
+    /* Quiz */
+    function beginQuiz() {
+      state.inQuiz = true; state.startedAt = Date.now();
+      $("qTes").textContent = state.tes === "pre" ? "Pre-test" : "Post-test";
+      $("qWho").textContent = state.name;
+      $("qMateri").textContent = MATERI_LABEL;
+      $("qlegend").textContent = "Hijau = sudah dijawab";
+      clearInterval(state.timerId);
+      state.timedOut = false;
+      state.timerId = setInterval(tickTimer, 500);
+      tickTimer();
+      view("vQuiz"); renderQ();
+    }
+    function tickTimer() {
+      const left = Math.max(0, LIMIT_SEC - Math.floor((Date.now() - state.startedAt) / 1000));
+      const t = $("timer");
+      t.innerHTML = String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0") + " <small>sisa waktu</small>";
+      t.className = "timer" + (left <= 60 ? " danger" : left <= 300 ? " warn" : "");
+      if (left === 0 && state.inQuiz && !state.timedOut) {
+        state.timedOut = true; closeLightbox();
+        finish(true);
+      }
+    }
+    function zoomable(url, alt, caption) {
+      return `<button type="button" class="zoomable" data-zoom="${esc(url)}" data-cap="${esc(caption)}" aria-label="Perbesar gambar: ${esc(alt)}"><img src="${esc(url)}" alt="${esc(alt)}"><span class="zoom-badge" aria-hidden="true">${MAG_SVG}</span></button>`;
+    }
+
+    /* Lightbox */
+    function openLightbox(url, cap) {
+      $("lbImg").src = url; $("lbCap").textContent = cap || "Gambar";
+      $("lbStage").classList.remove("zoomed"); $("lbZoom").textContent = "Perbesar lagi";
+      $("lb").classList.add("open");
+      $("lbClose").focus();
+    }
+    function closeLightbox() { $("lb").classList.remove("open"); }
+    function toggleLbZoom() {
+      const z = $("lbStage").classList.toggle("zoomed");
+      $("lbZoom").textContent = z ? "Kecilkan" : "Perbesar lagi";
+      $("lbStage").scrollTo(0, 0);
+    }
+
+    function renderQ() {
+      const q = state.questions[state.cur], total = state.questions.length;
+      $("qno").textContent = `Soal ${state.cur + 1} dari ${total}`;
+      $("qstem").textContent = q.stem;
+      $("qimgs").innerHTML = (q.images || []).map((u, i) => zoomable(u, `Gambar soal ${q.n}`, `Soal ${q.n}`)).join("");
+      const hasImg = q.options.some((o) => o.image);
+      $("opts").className = "opts" + (hasImg ? " img" : "");
+      $("opts").innerHTML = q.options.map((o) => {
+        const sel = state.answers[q.id] === o.label;
+        if (o.image) {
+          return `<div class="optcard${sel ? " sel" : ""}">
+            ${zoomable(o.image, `Pilihan ${o.label}`, `Soal ${q.n} · Pilihan ${o.label}`)}
+            <button type="button" class="pickbtn opt-pick" role="radio" aria-checked="${sel}" data-label="${esc(o.label)}">${sel ? "✓ " : ""}Pilih jawaban ${esc(o.label)}</button>
+          </div>`;
+        }
+        return `<button type="button" class="opt opt-pick${sel ? " sel" : ""}" role="radio" aria-checked="${sel}" data-label="${esc(o.label)}">
+          <span class="key">${esc(o.label)}</span><span>${esc(o.text)}</span>
+        </button>`;
+      }).join("");
+      $("qgrid").innerHTML = state.questions.map((x, i) => `<button type="button" data-i="${i}" class="${i === state.cur ? "cur" : (state.answers[x.id] ? "done" : "")}" aria-label="Soal ${i + 1}">${i + 1}</button>`).join("");
+      const answered = state.questions.filter((x) => state.answers[x.id]).length;
+      $("barFill").style.width = Math.round((answered / total) * 100) + "%";
+      const last = state.cur === total - 1;
+      $("btnPrev").disabled = state.cur === 0;
+      $("btnNext").hidden = last; $("btnFinish").hidden = !last;
+      $("submitErr").hidden = true;
+    }
+    function choose(label) { state.answers[state.questions[state.cur].id] = label; renderQ(); }
+    function go(i) { if (i >= 0 && i < state.questions.length) { state.cur = i; renderQ(); } }
+
+    async function finish(auto) {
+      if (state.submitting) return;
+      const missing = state.questions.filter((q) => !state.answers[q.id]).map((q) => q.n);
+      if (!auto && missing.length && !confirm(`Masih ada ${missing.length} soal belum dijawab (nomor ${missing.join(", ")}). Tetap kirim?`)) return;
+      state.submitting = true; $("btnFinish").disabled = true; $("btnFinish").textContent = "Mengirim…";
+      try {
+        const r = await post({ action: "submitTest", tes: state.tes, materi: MATERI, branch: state.branch, childName: state.name, nameManual: state.nameManual, coach: state.coach, answers: state.answers, durationSec: Math.min(LIMIT_SEC, Math.round((Date.now() - state.startedAt) / 1000)) });
+        if (!r.ok) { const e = $("submitErr"); e.textContent = r.message || "Gagal mengirim."; e.hidden = false; if (auto) { $("btnFinish").hidden = false; $("btnNext").hidden = true; } return; }
+        clearInterval(state.timerId); state.inQuiz = false;
+        $("dTes").textContent = state.tes === "pre" ? "Pre-test selesai" : "Post-test selesai";
+        $("dTitle").textContent = "Terima kasih, " + state.name + "!";
+        $("dScore").hidden = !SHOW_SCORE;
+        $("dScore").innerHTML = `${r.benar}<small> / ${r.total}</small>`;
+        $("dSub").textContent = (auto ? "Waktu 20 menit habis, jawabanmu dikirim otomatis. " : "") + (SHOW_SCORE ? "Jawabanmu sudah tersimpan. Panggil coach untuk lanjut." : "Jawabanmu sudah tersimpan.");
+        view("vDone");
+      } catch (err) {
+        const e = $("submitErr"); e.textContent = "Koneksi bermasalah, jawaban belum terkirim. Coba lagi: " + err.message; e.hidden = false;
+      } finally {
+        state.submitting = false; $("btnFinish").disabled = false; $("btnFinish").textContent = "Selesai dan kirim";
+      }
+    }
+    function nextKid() {
+      ddName.setValue(""); $("nameManual").value = ""; $("nameManualWrap").hidden = true;
+      setupError(""); updateStart(); view("vSetup");
+    }
+
+    /* Events */
+    $("nameManual").addEventListener("input", updateStart);
+    $("coachManual").addEventListener("input", updateStart);
+    $("btnStart").addEventListener("click", startQuiz);
+    $("opts").addEventListener("click", (e) => {
+      const z = e.target.closest(".zoomable"); if (z) { openLightbox(z.dataset.zoom, z.dataset.cap); return; }
+      const b = e.target.closest(".opt-pick"); if (b) choose(b.dataset.label);
+    });
+    $("qimgs").addEventListener("click", (e) => { const z = e.target.closest(".zoomable"); if (z) openLightbox(z.dataset.zoom, z.dataset.cap); });
+    $("lbClose").addEventListener("click", closeLightbox);
+    $("lbZoom").addEventListener("click", toggleLbZoom);
+    $("lbImg").addEventListener("click", toggleLbZoom);
+    $("lb").addEventListener("click", (e) => { if (e.target === $("lb") || e.target === $("lbStage")) closeLightbox(); });
+    $("qgrid").addEventListener("click", (e) => { const b = e.target.closest("button[data-i]"); if (b) go(Number(b.dataset.i)); });
+    $("btnPrev").addEventListener("click", () => go(state.cur - 1));
+    $("btnNext").addEventListener("click", () => go(state.cur + 1));
+    $("btnFinish").addEventListener("click", () => finish(false));
+    $("btnNextKid").addEventListener("click", nextKid);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && $("lb").classList.contains("open")) { closeLightbox(); return; }
+      if (!state.inQuiz || $("lb").classList.contains("open") || e.target.matches("input,select,textarea")) return;
+      const k = e.key.toUpperCase(), q = state.questions[state.cur];
+      if (q && q.options.some((o) => o.label === k)) choose(k);
+      else if (e.key === "ArrowRight") go(state.cur + 1);
+      else if (e.key === "ArrowLeft") go(state.cur - 1);
+    });
+    window.addEventListener("beforeunload", (e) => { if (state.inQuiz) { e.preventDefault(); e.returnValue = ""; } });
+
+    tickClock(); setInterval(tickClock, 15000);
+    if (!TES_VALID) {
+      showBanner("Link tidak valid. Buka lewat link pre-test (?tes=pre) atau post-test (?tes=post).", true);
+      $("ruleTes").textContent = "Jenis tes tidak dikenali";
+    } else {
+      $("ruleTes").textContent = TES_LABEL;
+      document.title = TES_LABEL + " " + MATERI_LABEL + " | Code & Robo Champs";
+      $("brandTitle").textContent = TES_LABEL + " " + MATERI_LABEL;
+      loadSetup();
+    }
+  </script>
+</body>
+</html>
