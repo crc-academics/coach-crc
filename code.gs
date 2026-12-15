@@ -639,6 +639,7 @@ function prepareHpSourceTable(ext, table) {
       .setHelpText("Klik dua kali untuk memilih tanggal dari kalender.").build())
     .setNumberFormat("ddd, d mmm yyyy");
   table.getRange(startR, 7, m, 1).setNumberFormat("@");
+  try { table.setColumnWidth(6, 140); } catch (e) {}
   try {
     table.getRange(2, 1).setValue("1 baris = 1 sesi. SA mengisi kolom Week, Cabang, Track, Sesi, Tanggal, dan Jam (baris baru ditulis di bawah baris terakhir). Hari dan Slot ID terisi otomatis. Coach Lolos Training otomatis dari status Oke tim HQ. Coach Final diisi HQ. Kolom L-N untuk sistem (jangan diubah).");
   } catch (e) {}
