@@ -1852,7 +1852,7 @@
         loadBootstrapFromGAS();
         showReceipt(
           "Ketersediaan tersimpan",
-          "Pilihanmu sudah masuk ke tabel Jadwal Holiday Program Cabang. Kamu bisa kembali dan mengubahnya kapan saja. Lanjutkan upload bukti training agar HQ bisa menetapkanmu.",
+          "Pilihanmu sudah masuk ke tabel jadwal Class-Session. Kamu bisa kembali dan mengubahnya kapan saja. Lanjutkan upload bukti training agar HQ bisa menetapkanmu.",
           [
             ["Nama Coach", nama],
             ["No. HP", phone || (state.coachStatus && state.coachStatus.phoneMasked) || "-"],
@@ -2082,7 +2082,7 @@
         ];
         resetAbsenSession();
         loadMyClasses();
-        showReceipt("Absen kelas tercatat!", "Data masuk ke [Dec-26] - Class Data dan foto tersimpan di Drive.", summary, data.photoUrl, "3", "Absen Sesi Lainnya");
+        showReceipt("Absen kelas tercatat!", "Data masuk ke tabel jadwal Class-Session dan foto tersimpan di Drive.", summary, data.photoUrl, "3", "Absen Sesi Lainnya");
       } catch (err) {
         $("formAlertMsg").textContent = "Gagal terhubung ke server Apps Script: " + err.message;
         $("formAlert").classList.add("show");
