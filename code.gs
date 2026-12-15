@@ -509,37 +509,162 @@ function composeHpDayDate(hari, tanggal) {
   return h + ", " + parseInt(d[1], 10) + " Desember";
 }
 
-function readScheduleFromHpTable() {
+// Baris tab Jadwal Holiday Program Cabang yang valid (punya cabang + Slot ID), lengkap dengan posisi barisnya.
+function readHpTableRowsDetailed() {
   const ext = SpreadsheetApp.openById(CONFIG.ALL_LEAD_SCHEDULE_ID);
   const sh = getAllLeadSheetByTabOrGid(ext, CONFIG.ALL_LEAD_HP_TABLE_TAB, CONFIG.ALL_LEAD_HP_TABLE_GID);
-  if (!sh) return [];
+  if (!sh) return { sheet: null, startR: 0, total: 0, vals: [], rows: [] };
   const startR = CONFIG.HP_TABLE_HEADER_ROW + 1;
-  if (sh.getLastRow() < startR) return [];
-  const vals = sh.getRange(startR, 1, sh.getLastRow() - startR + 1, 11).getDisplayValues();
-  const slots = [];
-  vals.forEach(function (r) {
+  if (sh.getLastRow() < startR) return { sheet: sh, startR: startR, total: 0, vals: [], rows: [] };
+  const total = sh.getLastRow() - startR + 1;
+  const vals = sh.getRange(startR, 1, total, 14).getDisplayValues();
+  const rows = [];
+  vals.forEach(function (r, idx) {
     const slotId = String(r[10] || "").trim();
     const branch = String(r[1] || "").trim();
     if (!slotId || slotId.indexOf("HP-") !== 0 || !branch) return;
-    const track = String(r[2] || "").trim();
+    const track = /engineer/i.test(String(r[2] || "")) ? "Engineer" : "Builder";
     const day = String(r[3] || "").replace(/\D/g, "") || "1";
-    const dayDate = composeHpDayDate(r[4], r[5]);
-    slots.push({
-      slotId: slotId,
-      branch: branch,
-      week: normalizeHpWeekLabel(r[0]),
-      dayDate: dayDate || "-",
-      time: String(r[6] || "").trim() || "Belum diatur",
-      materi: normalizeMateri(track + " Day " + day)
+    const iso = String(r[11] || "").trim();
+    const hari = String(r[4] || "").trim();
+    const mi = parseInt(iso.slice(5, 7), 10);
+    const dd = parseInt(iso.slice(8, 10), 10);
+    const dayDate = (iso && hari && !/belum/i.test(hari) && mi >= 1 && mi <= 12 && dd)
+      ? hari + ", " + dd + " " + ID_MONTH_NAMES[mi - 1] : "";
+    rows.push({
+      idx: idx,
+      slot: {
+        slotId: slotId,
+        branch: branch,
+        week: normalizeHpWeekLabel(r[0]),
+        dayDate: dayDate || "-",
+        time: String(r[6] || "").trim() || "Belum diatur",
+        materi: normalizeMateri(track + " Day " + day)
+      }
     });
   });
-  return slots;
+  return { sheet: sh, startR: startR, total: total, vals: vals, rows: rows };
 }
 
-// Sumber jadwal = tab lama "Holiday Program Schedule" (SA menambah rombel di sini).
-// Tab "Jadwal Holiday Program Cabang" dibangun ulang dari data ini.
+function readScheduleFromHpTable() {
+  return readHpTableRowsDetailed().rows.map(function (x) { return x.slot; });
+}
+
+const HP_WEEK_LABELS = ["Week 1 · 14–20 Des", "Week 2 · 21–27 Des", "Week 3 · 28–31 Des"];
+const HP_BRANCH_LIST = [
+  "Tangerang Selatan - Bintaro Plus", "Jakarta Barat - Taman Anggrek Mall", "Bekasi - Summarecon Plus",
+  "Karawang - Resinda Park Mall", "Jakarta Utara - Kelapa Gading Plus", "Bogor - Air Mancur Plus"
+];
+
+// Tanggal di kolom F: tanggal asli dari kalender, atau teks lama "14 Des 2026". Hasil: {iso, hari, y, m, d} atau null.
+function parseHpDateCell(rawVal, dispVal, tz) {
+  let y, m, d;
+  if (rawVal instanceof Date) {
+    const p = Utilities.formatDate(rawVal, tz, "yyyy-M-d").split("-").map(Number);
+    y = p[0]; m = p[1]; d = p[2];
+  } else {
+    const t = String(dispVal || "").match(/(\d{1,2})\s*des/i);
+    if (!t) return null;
+    y = 2026; m = 12; d = parseInt(t[1], 10);
+  }
+  const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  const pad = function (x) { return (x < 10 ? "0" : "") + x; };
+  return { iso: y + "-" + pad(m) + "-" + pad(d), hari: ID_DAY_NAMES[wd], y: y, m: m, d: d };
+}
+
+/**
+ * Tab Jadwal Holiday Program Cabang adalah sumber jadwal. SA mengisi kolom Week, Cabang, Track, Sesi, Tanggal, Jam.
+ * Script melengkapi Hari, Slot ID (unik, baris tambahan diberi akhiran -X2, -X3), dan kolom sistem L-N,
+ * lalu memasang dropdown dan kalender supaya isian seragam.
+ */
+function prepareHpSourceTable(ext, table) {
+  const startR = CONFIG.HP_TABLE_HEADER_ROW + 1;
+  const last = table.getLastRow();
+  if (last < startR) return;
+  const n = last - startR + 1;
+  const tz = ext.getSpreadsheetTimeZone();
+  const sameTz = tz === Session.getScriptTimeZone();
+  const rng = table.getRange(startR, 1, n, 14);
+  const raw = rng.getValues();
+  const disp = rng.getDisplayValues();
+
+  const used = {};
+  disp.forEach(function (r) { const k = String(r[10] || "").trim(); if (k) used[k] = true; });
+
+  const colE = [], colG = [], colK = [], colF = [], colLN = [];
+  let fChanged = false;
+  disp.forEach(function (r, i) {
+    const branch = String(r[1] || "").trim();
+    let e = r[4], g = r[6], k = String(r[10] || "").trim();
+    let f = raw[i][5];
+    let L = r[11], M = r[12], N = r[13];
+    if (branch) {
+      const track = /engineer/i.test(String(r[2] || "")) ? "Engineer" : "Builder";
+      const day = String(r[3] || "").replace(/\D/g, "") || "1";
+      const dt = parseHpDateCell(raw[i][5], r[5], tz);
+      e = dt ? dt.hari : "Belum dijadwalkan";
+      L = dt ? dt.iso : "";
+      if (dt && !(raw[i][5] instanceof Date)) {
+        f = sameTz ? new Date(dt.y, dt.m - 1, dt.d) : new Date(Date.UTC(dt.y, dt.m - 1, dt.d, 12));
+        fChanged = true;
+      }
+      const tp = hpTimeParts(r[6]);
+      if (tp.text) { g = tp.text; M = tp.start; N = tp.end; } else { M = ""; N = ""; }
+      if (!k) {
+        const base = makeCleanSlotCode(branch, normalizeHpWeekLabel(r[0]), track + " Day " + day);
+        k = base;
+        for (let c = 2; used[k]; c++) k = base + "-X" + c;
+        used[k] = true;
+      }
+    }
+    colE.push([e]); colG.push([g]); colK.push([k]); colF.push([f]); colLN.push([L, M, N]);
+  });
+  table.getRange(startR, 12, n, 3).setNumberFormat("@");
+  table.getRange(startR, 5, n, 1).setValues(colE);
+  table.getRange(startR, 7, n, 1).setValues(colG);
+  table.getRange(startR, 11, n, 1).setNumberFormat("@").setValues(colK);
+  table.getRange(startR, 12, n, 3).setValues(colLN);
+  if (fChanged) table.getRange(startR, 6, n, 1).setValues(colF);
+
+  // Dropdown + kalender untuk baris yang ada dan 60 baris kosong di bawahnya (tempat baris tambahan)
+  const m = n + 60;
+  if (table.getMaxRows() < startR + m - 1) table.insertRowsAfter(table.getMaxRows(), startR + m - 1 - table.getMaxRows());
+  const list = function (vals) { return SpreadsheetApp.newDataValidation().requireValueInList(vals, true).setAllowInvalid(false).build(); };
+  table.getRange(startR, 1, m, 1).setDataValidation(list(HP_WEEK_LABELS));
+  table.getRange(startR, 2, m, 1).setDataValidation(list(HP_BRANCH_LIST));
+  table.getRange(startR, 3, m, 1).setDataValidation(list(["Builder", "Engineer"]));
+  table.getRange(startR, 4, m, 1).setDataValidation(list(["Day 1", "Day 2"]));
+  table.getRange(startR, 6, m, 1)
+    .setDataValidation(SpreadsheetApp.newDataValidation().requireDate().setAllowInvalid(true)
+      .setHelpText("Klik dua kali untuk memilih tanggal dari kalender.").build())
+    .setNumberFormat("ddd, d mmm yyyy");
+  table.getRange(startR, 7, m, 1).setNumberFormat("@");
+  try {
+    table.getRange(2, 1).setValue("1 baris = 1 sesi. SA mengisi kolom Week, Cabang, Track, Sesi, Tanggal, dan Jam (baris baru ditulis di bawah baris terakhir). Hari dan Slot ID terisi otomatis. Coach Lolos Training otomatis dari status Oke tim HQ. Coach Final diisi HQ. Kolom L-N untuk sistem (jangan diubah).");
+  } catch (e) {}
+
+  // Tab lama disembunyikan satu kali, supaya SA tidak bingung memilih tab
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty("hpLegacyHidden") !== "1") {
+    try {
+      const old = getAllLeadSheetByTabOrGid(ext, CONFIG.ALL_LEAD_SCHEDULE_TAB, CONFIG.ALL_LEAD_SCHEDULE_GID);
+      if (old && !old.isSheetHidden() && ext.getSheets().length > 1) old.hideSheet();
+      props.setProperty("hpLegacyHidden", "1");
+    } catch (e) { Logger.log("hide legacy tab: " + e); }
+  }
+}
+
+// Sumber jadwal = tab "Jadwal Holiday Program Cabang". Tab lama "Holiday Program Schedule" sudah tidak dibaca (disembunyikan).
 function readScheduleFromAllLead() {
-  return readScheduleFromLegacyAllLead();
+  try {
+    const ext = SpreadsheetApp.openById(CONFIG.ALL_LEAD_SCHEDULE_ID);
+    const table = getAllLeadSheetByTabOrGid(ext, CONFIG.ALL_LEAD_HP_TABLE_TAB, CONFIG.ALL_LEAD_HP_TABLE_GID);
+    if (table) prepareHpSourceTable(ext, table);
+  } catch (err) {
+    Logger.log("prepareHpSourceTable: " + err);
+  }
+  const slots = readScheduleFromHpTable();
+  return slots.length ? deduplicateSlots(slots) : getFallbackHolidaySlots();
 }
 
 function readScheduleFromLegacyAllLead() {
@@ -1674,70 +1799,52 @@ function readCoachFinalMap() {
   return map;
 }
 
-// Membangun ulang tab tabel dari jadwal SA, mempertahankan kolom J (Coach Final, diisi HQ) berdasarkan Slot ID.
-function writeCoachesToAllLead(coachSheet, slotsArg) {
+// Mengisi kolom H (Coach Tersedia) dan I (Coach Lolos Training) di tab Jadwal Holiday Program Cabang.
+// Kolom A-G dan K diisi SA, kolom J (Coach Final) diisi HQ. Fungsi ini tidak menimpa ketiganya,
+// kecuali Day 2 yang kosong disalin dari Coach Final Day 1 pada sesi yang sama.
+function writeCoachesToAllLead(coachSheet) {
   const result = { ok: false, tableRows: 0, legacyCells: 0, finalMap: {}, message: "" };
   try {
     const ext = SpreadsheetApp.openById(CONFIG.ALL_LEAD_SCHEDULE_ID);
-    const slots = (slotsArg && slotsArg.length) ? slotsArg : readScheduleFromAllLead();
-    if (slots.some(function (x) { return x.fallback; })) {
-      result.message = "Jadwal All Lead tidak terbaca (memakai jadwal cadangan); tabel tidak diubah.";
-      return result;
-    }
+    const src = readHpTableRowsDetailed();
+    const table = src.sheet;
+    if (!table) { result.message = "Tab Jadwal Holiday Program Cabang tidak ditemukan."; return result; }
+    if (!src.rows.length) { result.message = "Tab Jadwal Holiday Program Cabang kosong; tidak ada yang diubah."; return result; }
+
     const infos = collectCoachInfos(coachSheet);
     const oldSheet = getAllLeadSheetByTabOrGid(ext, CONFIG.ALL_LEAD_SCHEDULE_TAB, CONFIG.ALL_LEAD_SCHEDULE_GID);
     const waByEmail = readWaFallbackByEmail(oldSheet);
     const infoByName = {};
     infos.forEach(function (c) { infoByName[c.name.toLowerCase()] = c; });
+    const startR = src.startR;
+    const total = src.total;
 
-    const table = getAllLeadSheetByTabOrGid(ext, CONFIG.ALL_LEAD_HP_TABLE_TAB, CONFIG.ALL_LEAD_HP_TABLE_GID);
-    if (!table) { result.message = "Tab tabel Holiday Program tidak ditemukan."; return result; }
-    const startR = CONFIG.HP_TABLE_HEADER_ROW + 1;
-
-    // 1) simpan Coach Final lama (kolom J) per Slot ID, plus baris lama yang kini hilang dari jadwal SA
-    const keep = {};
-    const oldRows = [];
-    if (table.getLastRow() >= startR) {
-      table.getRange(startR, 1, table.getLastRow() - startR + 1, 14).getDisplayValues().forEach(function (r) {
-        const sid = String(r[10] || "").trim();
-        if (sid) { keep[sid] = String(r[9] || ""); oldRows.push(r); }
-      });
-    }
-    const liveIds = {};
-    slots.forEach(function (s) { liveIds[s.slotId] = true; });
-
-    // 2) susun baris
-    const rows = [];
-    slots.forEach(function (s) {
+    // 1) susun baris dari tab itu sendiri
+    const rows = src.rows.map(function (x) {
+      const v = src.vals[x.idx];
+      const s = x.slot;
       const td = parseSlotTrackDay(s);
       const dp = hpDayParts(s.dayDate);
       const tp = hpTimeParts(s.time);
-      rows.push({
-        slot: s, track: td.track, day: td.day, orphan: false, dp: dp, tp: tp,
+      return {
+        idx: x.idx, slot: s, track: td.track, day: td.day, orphan: false, dp: dp, tp: tp,
         week: parseInt((String(s.week).match(/\d+/) || ["1"])[0], 10),
-        vals: [hpWeekLabelForTable(s.week), s.branch, td.track, "Day " + td.day,
-          dp.hari || "Belum dijadwalkan", dp.tanggal, tp.text, "", "", keep[s.slotId] || "", s.slotId, dp.iso, tp.start, tp.end]
-      });
-    });
-    oldRows.forEach(function (r) {
-      const sid = String(r[10] || "").trim();
-      if (liveIds[sid]) return;
-      const v = r.slice(0, 14);
-      v[4] = "Dibatalkan"; v[6] = "Hilang dari jadwal SA";
-      rows.push({ slot: { slotId: sid, branch: v[1], materi: v[2] + " " + v[3], week: v[0], dayDate: "", time: "" },
-        track: v[2], day: parseInt(String(v[3]).replace(/\D/g, ""), 10) || 1, orphan: true,
-        dp: { iso: "" }, tp: { sMin: -1, eMin: -1 }, week: parseInt((String(v[0]).match(/\d+/) || ["1"])[0], 10), vals: v });
+        vals: v.slice(0, 14)
+      };
     });
 
-    // 3) Coach Tersedia (H), Coach Lolos Training (I), default Coach Final Day 2 = Day 1
+    // 2) Coach Tersedia (H), Coach Lolos Training (I), default Coach Final Day 2 = Day 1
+    // Slot tambahan (akhiran -X2) memakai ketersediaan slot dasarnya bila coach belum memilih slot tambahan itu.
     const slotKey = function (r) { return r.slot.branch + "|" + r.week + "|" + r.track; };
     const finalByKeyDay = {};
     rows.forEach(function (r) { if (r.vals[9]) finalByKeyDay[slotKey(r) + "|" + r.day] = r.vals[9]; });
     const approvedNamesByRow = [];
-    rows.forEach(function (r, i) {
-      if (r.orphan) { approvedNamesByRow.push([]); return; }
+    rows.forEach(function (r) {
       const materi = r.track + " Day " + r.day;
-      const avail = infos.filter(function (c) { return c.draftCodes.indexOf(r.slot.slotId) !== -1; });
+      const baseId = r.slot.slotId.replace(/-X\d+$/, "");
+      const avail = infos.filter(function (c) {
+        return c.draftCodes.indexOf(r.slot.slotId) !== -1 || (baseId !== r.slot.slotId && c.draftCodes.indexOf(baseId) !== -1);
+      });
       const approved = avail.filter(function (c) { return c.validasi[materi] === "oke"; });
       r.vals[7] = avail.map(function (c) { return c.name; }).join(", ");
       r.vals[8] = approved.map(function (c) { return formatCoachLine(c, waByEmail); }).join("\n");
@@ -1747,18 +1854,18 @@ function writeCoachesToAllLead(coachSheet, slotsArg) {
       }
     });
 
-    // 4) tandai Coach Final: bentrok jadwal (merah) / belum lolos training hari itu (kuning)
+    // 3) tandai Coach Final: bentrok jadwal (merah) / belum lolos training hari itu (kuning)
     const flags = rows.map(function () { return { color: null, note: "" }; });
     rows.forEach(function (r, i) {
       const name = coachNameFromCell(r.vals[9]);
-      if (!name || r.orphan) return;
+      if (!name) return;
       const info = infoByName[name.toLowerCase()];
       const materi = r.track + " Day " + r.day;
       if (info && info.validasi[materi] !== "oke") {
         flags[i] = { color: "#FDE68A", note: name + " belum lolos training " + materi + " (status: " + info.validasi[materi] + ")." };
       }
       rows.forEach(function (o, j) {
-        if (j === i || o.orphan || coachNameFromCell(o.vals[9]).toLowerCase() !== name.toLowerCase()) return;
+        if (j === i || coachNameFromCell(o.vals[9]).toLowerCase() !== name.toLowerCase()) return;
         if (!r.dp.iso || r.dp.iso !== o.dp.iso || r.tp.sMin < 0 || o.tp.sMin < 0) return;
         if (r.tp.sMin < o.tp.eMin && o.tp.sMin < r.tp.eMin) {
           flags[i] = { color: "#FCA5A5", note: "Bentrok dengan " + o.slot.slotId + " (" + o.slot.branch + ", " + o.vals[6] + ")." };
@@ -1766,48 +1873,47 @@ function writeCoachesToAllLead(coachSheet, slotsArg) {
       });
     });
 
-    // 5) tulis ke sheet
-    const n = rows.length;
-    if (table.getMaxRows() < startR + n + 2) table.insertRowsAfter(table.getMaxRows(), startR + n + 2 - table.getMaxRows());
-    const lastOld = Math.max(table.getLastRow(), startR);
-    table.getRange(startR, 1, lastOld - startR + 1, 14).clear();
-    table.getRange(startR, 12, n, 3).setNumberFormat("@");
-    table.getRange(startR, 1, n, 14).setValues(rows.map(function (r) { return r.vals; }));
+    // 4) tulis hanya kolom H, I, J; warna dasar per week untuk semua baris valid
+    const hij = src.vals.map(function (v) { return [v[7], v[8], v[9]]; });
+    rows.forEach(function (r) { hij[r.idx] = [r.vals[7], r.vals[8], r.vals[9]]; });
+    table.getRange(startR, 8, total, 3).setValues(hij);
 
-    const body = table.getRange(startR, 1, n, 14);
+    const body = table.getRange(startR, 1, total, 14);
     body.setFontFamily("Arial").setFontSize(10).setVerticalAlignment("middle");
-    const bgs = rows.map(function (r, i) {
-      const base = r.orphan ? "#E5E7EB" : HP_WEEK_COLORS[(r.week - 1) % HP_WEEK_COLORS.length];
-      return new Array(14).fill(base).map(function (c, ci) { return (ci === 9 && flags[i].color) ? flags[i].color : c; });
+    const bgs = body.getBackgrounds();
+    rows.forEach(function (r, i) {
+      const base = HP_WEEK_COLORS[(r.week - 1) % HP_WEEK_COLORS.length];
+      bgs[r.idx] = new Array(14).fill(base);
+      if (flags[i].color) bgs[r.idx][9] = flags[i].color;
     });
     body.setBackgrounds(bgs);
-    table.getRange(startR, 1, n, 1).setFontWeight("bold");
-    table.getRange(startR, 4, n, 4).setHorizontalAlignment("center");
-    table.getRange(startR, 9, n, 1).setWrap(true);
-    table.getRange(startR, 11, n, 4).setFontColor("#999999");
-    table.getRange(startR, 11, n, 1).setFontSize(8);
-    table.getRange(startR, 10, n, 1).setNotes(flags.map(function (f) { return [f.note]; }));
+    table.getRange(startR, 1, total, 1).setFontWeight("bold");
+    table.getRange(startR, 4, total, 4).setHorizontalAlignment("center");
+    table.getRange(startR, 9, total, 1).setWrap(true);
+    table.getRange(startR, 11, total, 4).setFontColor("#999999");
+    table.getRange(startR, 11, total, 1).setFontSize(8);
+    const notes = new Array(total).fill(null).map(function () { return [""]; });
+    rows.forEach(function (r, i) { notes[r.idx] = [flags[i].note]; });
+    table.getRange(startR, 10, total, 1).setNotes(notes);
     let prevWeek = null;
     rows.forEach(function (r, i) {
       if (r.week !== prevWeek) {
-        table.getRange(startR + i, 1, 1, 14).setBorder(true, null, null, null, null, null, HP_NAVY, SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
+        table.getRange(startR + r.idx, 1, 1, 14).setBorder(true, null, null, null, null, null, HP_NAVY, SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
         prevWeek = r.week;
       }
-      const jCell = table.getRange(startR + i, 10);
+      const jCell = table.getRange(startR + r.idx, 10);
       const names = approvedNamesByRow[i] || [];
       if (names.length) jCell.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(names, true).setAllowInvalid(true).build());
       else jCell.clearDataValidations();
     });
-    result.tableRows = n;
-
-    // Kolom "diisi HQ Approved Coach" sudah tidak ada di tab SA, jadi Coach Final hanya hidup di kolom J tabel.
+    result.tableRows = rows.length;
 
     rows.forEach(function (r) {
       const name = coachNameFromCell(r.vals[9]);
-      if (name && !r.orphan) result.finalMap[r.slot.slotId] = name;
+      if (name) result.finalMap[r.slot.slotId] = name;
     });
     result.ok = true;
-    result.message = "All Lead terbarui.";
+    result.message = "Tabel jadwal terbarui.";
   } catch (err) {
     result.message = "Gagal menulis ke All Lead: " + (err && err.message ? err.message : String(err));
     Logger.log(result.message);

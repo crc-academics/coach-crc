@@ -1483,7 +1483,7 @@
     const MATERI_LIST = ["Builder Day 1", "Builder Day 2", "Engineer Day 1", "Engineer Day 2"];
 
     function parseSlotId(id) {
-      const m = /^HP-W(\d)-([A-Z]{3})-([BE])D([12])$/.exec(String(id || ""));
+      const m = /^HP-W(\d)-([A-Z]{3})-([BE])D([12])(?:-X\d+)?$/.exec(String(id || ""));
       return m ? { week: +m[1], code: m[2], track: m[3], day: +m[4] } : null;
     }
     function slotUnset(s) {
