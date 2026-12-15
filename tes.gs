@@ -2,12 +2,17 @@
  * HALAMAN TES ANAK (pre-test & post-test Holiday Program)
  * Soal + kunci jawaban ada di bank.gs (TEST_BANK). Kunci tidak pernah dikirim ke browser.
  * Endpoint (dipanggil dari doGet / doPost di code.gs):
- *   GET  ?action=testSessions            -> sesi hari ini, semua cabang
+ *   GET  ?action=testSessions            -> semua sesi di Class Data (isToday menandai hari ini)
  *   GET  ?action=testQuestions&slotId=..&tes=pre|post
  *   POST {action:"submitTest", ...}      -> nilai + simpan ke tab hasil
  * ============================================================================ */
 
-const TEST_RESULT_SHEET = "data-pre-post";
+// Nama tab hasil mengikuti prefix bulan tab Class Data, mis. "[Dec-26] - Class Data" -> "[Dec-26] - data-pre-post".
+// Ganti CONFIG.CLASS_DATA_SHEET_NAME ke bulan berikutnya dan tab hasilnya ikut berganti.
+function testResultSheetName() {
+  const m = String(CONFIG.CLASS_DATA_SHEET_NAME).match(/^(\[[^\]]+\])/);
+  return (m ? m[1] + " - " : "") + "data-pre-post";
+}
 const TEST_RESULT_HEADERS = [
   "Timestamp", "Kode Sesi", "Nama Cabang", "Hari & Tanggal", "Jam Jadwal", "Komponen Kelas",
   "Materi", "Tes", "Coach Final", "Nama Anak", "Email Anak",
@@ -56,9 +61,11 @@ function testReadClassRows(ss) {
   });
 }
 
+// Semua sesi di tab Class Data (tidak dikunci ke tanggal). Sesi hari ini ditandai isToday.
 function testSessionsToday(ss) {
   const today = testTodayParts();
-  const rows = testReadClassRows(ss).filter(function (s) { return s.materi && testIsToday(s.dayDate, today); });
+  const rows = testReadClassRows(ss).filter(function (s) { return s.materi; });
+  rows.forEach(function (s) { s.isToday = testIsToday(s.dayDate, today); });
   const branchSet = {};
   rows.forEach(function (s) { branchSet[s.branch] = true; });
   return {
@@ -71,11 +78,9 @@ function testSessionsToday(ss) {
 }
 
 function testFindSession(ss, slotId) {
-  const today = testTodayParts();
   const found = testReadClassRows(ss).filter(function (s) { return s.slotId === slotId; })[0];
   if (!found) return { error: "Sesi tidak ditemukan." };
   if (!found.materi) return { error: "Komponen kelas sesi ini belum punya soal tes." };
-  if (!testIsToday(found.dayDate, today)) return { error: "Sesi ini bukan jadwal hari ini." };
   if (!found.finalCoach) return { error: "Coach Final untuk sesi ini belum ditetapkan." };
   return { session: found };
 }
@@ -112,7 +117,7 @@ function handleSubmitTest(ss, body) {
   if (r.error) return { ok: false, message: r.error };
   const s = r.session;
 
-  const sh = getOrCreateSupportSheet(ss, TEST_RESULT_SHEET, TEST_RESULT_HEADERS);
+  const sh = getOrCreateSupportSheet(ss, testResultSheetName(), TEST_RESULT_HEADERS);
   if (sh.getLastRow() >= 2) {
     const prev = sh.getRange(2, 1, sh.getLastRow() - 1, 11).getValues();
     for (var i = 0; i < prev.length; i++) {

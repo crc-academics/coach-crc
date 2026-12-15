@@ -68,6 +68,7 @@
 
     .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font-family: var(--font-display); font-weight: 700; font-size: .75rem; white-space: nowrap; }
     .pill-live { background: #D6F1E0; color: var(--green); }
+    .pill-today { background: #FFF0BD; color: var(--navy-ink); }
     .pill-yellow { background: #FFF1B8; color: var(--navy-ink); border: 2px solid var(--yellow); }
     .pill-dark { background: var(--navy-ink); color: #fff; }
 
@@ -230,7 +231,7 @@
         <div class="box">
           <div class="box-head">
             <span class="num">1</span>
-            <div><h2>Cabang dan sesi hari ini</h2><p>Pilih cabang, lalu sesi yang sedang berjalan.</p></div>
+            <div><h2>Cabang dan sesi</h2><p>Pilih cabang, lalu sesi kelas anak. Sesi hari ini ada di paling atas.</p></div>
           </div>
           <div class="inner">
             <div class="field">
@@ -238,7 +239,7 @@
               <select id="selBranch" class="control" disabled><option value="">Memuat cabang…</option></select>
             </div>
             <div class="field" style="margin-bottom:0">
-              <label>Sesi hari ini</label>
+              <label>Sesi kelas</label>
               <div id="sessions" class="sessions"><div class="empty">Pilih cabang dulu.</div></div>
             </div>
             <div id="coachCard" class="coach-card">
@@ -358,9 +359,9 @@
     const DEMO_DATA = {
       branches: ["Jakarta Barat - Taman Anggrek Mall", "Tangerang Selatan - Bintaro Plus"],
       sessions: [
-        { slotId: "HP-W1-MTA-BD1", branch: "Jakarta Barat - Taman Anggrek Mall", time: "10.00 - 12.30", komponen: "Builder Day 1", materi: "BD1", finalCoach: "Lidya Nur Hayati" },
-        { slotId: "HP-W1-MTA-ED1", branch: "Jakarta Barat - Taman Anggrek Mall", time: "13.30 - 16.00", komponen: "Engineer Day 1", materi: "ED1", finalCoach: "" },
-        { slotId: "HP-W1-BIN-BD1", branch: "Tangerang Selatan - Bintaro Plus", time: "09.30 - 12.00", komponen: "Builder Day 1", materi: "BD1", finalCoach: "Riko Ade Sanjaya" }
+        { slotId: "HP-W1-MTA-BD1", branch: "Jakarta Barat - Taman Anggrek Mall", time: "10.00 - 12.30", komponen: "Builder Day 1", materi: "BD1", finalCoach: "Lidya Nur Hayati", isToday: true, dayDate: "Senin, 14 Desember" },
+        { slotId: "HP-W1-MTA-ED1", branch: "Jakarta Barat - Taman Anggrek Mall", time: "13.30 - 16.00", komponen: "Engineer Day 1", materi: "ED1", finalCoach: "", isToday: true, dayDate: "Senin, 14 Desember" },
+        { slotId: "HP-W1-BIN-BD1", branch: "Tangerang Selatan - Bintaro Plus", time: "09.30 - 12.00", komponen: "Builder Day 1", materi: "BD1", finalCoach: "Riko Ade Sanjaya", isToday: false, dayDate: "Rabu, 16 Desember" }
       ],
       questions: [
         { id: "d1", n: 1, stem: "Dalam game penalti, kalau bola masuk gawang, apa yang berubah di papan skor?", images: ["https://cdn-web-2.ruangguru.com/landing-pages/assets/60a01c7f-490b-4972-9ee0-1966e8b08a8b.png"], options: [{ label: "A", text: "Waktu bertambah", image: null }, { label: "B", text: "Gawangnya hilang", image: null }, { label: "C", text: "Skor bertambah", image: null }] },
@@ -416,8 +417,8 @@
         state.branches = data.branches || [];
         const sel = $("selBranch");
         if (!state.branches.length) {
-          sel.innerHTML = '<option value="">Tidak ada sesi hari ini</option>';
-          showBanner("Belum ada sesi Holiday Program untuk hari ini.", false);
+          sel.innerHTML = '<option value="">Belum ada sesi</option>';
+          showBanner("Belum ada sesi Holiday Program di jadwal.", false);
           return;
         }
         sel.innerHTML = '<option value="">Pilih cabang…</option>' + state.branches.map((b) => `<option value="${esc(b)}">${esc(b)}</option>`).join("");
@@ -439,18 +440,18 @@
       state.session = null;
       updateCoach();
       if (!branch) { box.innerHTML = '<div class="empty">Pilih cabang dulu.</div>'; updateStart(); return; }
-      const list = state.sessions.filter((s) => s.branch === branch);
-      if (!list.length) { box.innerHTML = '<div class="empty">Tidak ada sesi di cabang ini hari ini.</div>'; updateStart(); return; }
+      const list = state.sessions.filter((s) => s.branch === branch).sort((a, b) => Number(!!b.isToday) - Number(!!a.isToday));
+      if (!list.length) { box.innerHTML = '<div class="empty">Belum ada sesi di cabang ini.</div>'; updateStart(); return; }
       box.innerHTML = list.map((s) => {
         const blocked = !s.finalCoach;
-        const live = isRunning(s.time);
+        const live = s.isToday && isRunning(s.time);
         return `<label class="pick${blocked ? " blocked" : ""}" data-slot="${esc(s.slotId)}">
           <input type="radio" name="slot" value="${esc(s.slotId)}"${blocked ? " disabled" : ""}>
-          <div><strong>${esc(s.time)}</strong><span class="sub">${esc(s.komponen)} · ${blocked ? "Coach Final belum ditetapkan" : esc(s.finalCoach)}</span></div>
-          ${live ? '<span class="pill pill-live">Sedang berlangsung</span>' : ""}
+          <div><strong>${s.dayDate && s.dayDate !== "-" ? esc(s.dayDate) + " · " : ""}${esc(s.time)}</strong><span class="sub">${esc(s.komponen)} · ${blocked ? "Coach Final belum ditetapkan" : esc(s.finalCoach)}</span></div>
+          ${live ? '<span class="pill pill-live">Sedang berlangsung</span>' : (s.isToday ? '<span class="pill pill-today">Hari ini</span>' : "")}
         </label>`;
       }).join("");
-      const usable = list.filter((s) => s.finalCoach);
+      const usable = list.filter((s) => s.finalCoach && s.isToday);
       const want = preselect ? usable.find((s) => s.slotId === preselect) : (usable.length === 1 ? usable[0] : null);
       if (want) pickSlot(want.slotId);
       updateStart();
