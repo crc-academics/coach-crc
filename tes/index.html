@@ -360,7 +360,7 @@
       branches: ["Jakarta Barat - Taman Anggrek Mall", "Tangerang Selatan - Bintaro Plus"],
       sessions: [
         { slotId: "HP-W1-MTA-BD1", branch: "Jakarta Barat - Taman Anggrek Mall", time: "10.00 - 12.30", komponen: "Builder Day 1", materi: "BD1", finalCoach: "Lidya Nur Hayati", isToday: true, dayDate: "Senin, 14 Desember" },
-        { slotId: "HP-W1-MTA-ED1", branch: "Jakarta Barat - Taman Anggrek Mall", time: "13.30 - 16.00", komponen: "Engineer Day 1", materi: "ED1", finalCoach: "", isToday: true, dayDate: "Senin, 14 Desember" },
+        { slotId: "HP-W1-MTA-ED1", branch: "Jakarta Barat - Taman Anggrek Mall", time: "13.30 - 16.00", komponen: "Engineer Day 1", materi: "ED1", finalCoach: "Coach Dua", isToday: true, dayDate: "Senin, 14 Desember" },
         { slotId: "HP-W1-BIN-BD1", branch: "Tangerang Selatan - Bintaro Plus", time: "09.30 - 12.00", komponen: "Builder Day 1", materi: "BD1", finalCoach: "Riko Ade Sanjaya", isToday: false, dayDate: "Rabu, 16 Desember" }
       ],
       questions: [
@@ -400,6 +400,14 @@
     function minutesNowWib() {
       const p = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Jakarta" }).formatToParts(new Date());
       return Number(p.find((x) => x.type === "hour").value) * 60 + Number(p.find((x) => x.type === "minute").value);
+    }
+    // Jarak (menit) dari jam sekarang ke rentang sesi. 0 = sedang berjalan (dengan toleransi 15 menit).
+    function timeGap(time) {
+      const m = String(time).match(/(\d{1,2})[.:](\d{2})\s*-\s*(\d{1,2})[.:](\d{2})/);
+      if (!m) return 9999;
+      const a = Number(m[1]) * 60 + Number(m[2]), e = Number(m[3]) * 60 + Number(m[4]), n = minutesNowWib();
+      if (n >= a - 15 && n <= e + 15) return 0;
+      return Math.min(Math.abs(n - a), Math.abs(n - e));
     }
     function isRunning(time) {
       const m = String(time).match(/(\d{1,2})[.:](\d{2})\s*-\s*(\d{1,2})[.:](\d{2})/);
@@ -452,7 +460,8 @@
         </label>`;
       }).join("");
       const usable = list.filter((s) => s.finalCoach && s.isToday);
-      const want = preselect ? usable.find((s) => s.slotId === preselect) : (usable.length === 1 ? usable[0] : null);
+      // Auto-pilih sesi yang paling dekat dengan jam sekarang; kalau seri, pakai pilihan terakhir. Anak tetap bisa mengganti.
+      const want = usable.slice().sort((x, y) => (timeGap(x.time) - timeGap(y.time)) || (Number(y.slotId === preselect) - Number(x.slotId === preselect)))[0] || null;
       if (want) pickSlot(want.slotId);
       updateStart();
     }
