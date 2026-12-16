@@ -1932,7 +1932,7 @@ function judulMateriHari(materi, day) {
 function kenaikanTeks(pre, post) {
   if (pre === "" || post === "" || isNaN(pre) || isNaN(post)) return "";
   const d = Number(post) - Number(pre);
-  return d > 0 ? "Naik " + d + " poin" : d === 0 ? "Tetap" : "Perlu diulang di kelas berikutnya";
+  return d > 0 ? "Naik " + d + " poin" : d === 0 ? "Tetap" : "Perlu diulang";
 }
 
 // Unggah satu foto (anak, kode, atau robot) ke folder absen-student, dikirim terpisah supaya paket absen tidak besar.
@@ -2044,13 +2044,13 @@ function buildReportCard(r, sampleBlob) {
   const pairs = [
     // evaluasi coach, bahasa untuk orang tua (kalimat panjang dulu)
     ["<<Nama Panggilan Anak>> menampilkan hal unik di kelas seperti <<Keunikan Anak di kelas>>. Terima kasih <<Nama Panggilan Anak>>, sampai jumpa di kelas selanjutnya.",
-      "Yang paling menonjol dari " + nama + ": " + menonjol + (saran ? " Saran untuk di rumah: " + saran.replace(/\.?$/, ".") : "") + " Terima kasih sudah mempercayakan " + nama + " belajar bersama kami, sampai jumpa di kelas selanjutnya."],
+      "Yang paling menonjol dari " + nama + ": " + menonjol + (saran ? " Saran untuk di rumah: " + saran.replace(/\.?$/, ".") : "") + " Sampai jumpa di kelas selanjutnya."],
     ["Dear <<Nama Panggilan Anak>>,", "Kepada orang tua " + nama + ","],
-    ["Skor Kamu", "Perkembangan " + nama],
+    ["Skor Kamu", nama.length <= 12 ? "Skor " + nama : "Skor Anak"],
     ["Robot Rakitanmu", "Robot Rakitan " + nama],
-    ["Yeay! ini robot yang kamu rakit dan uji di kelas.", "Robot yang dirakit " + nama + " bersama timnya dan diuji di kelas."],
+    ["Yeay! ini robot yang kamu rakit dan uji di kelas.", "Robot yang dirakit " + nama + " bersama timnya."],
     ["Kode di Robotmu", "Kode di Robot " + nama],
-    ["Ini dia kode yang kamu ubah dan jalankan di robotmu!", "Kode yang diubah dan dijalankan " + nama + " di robotnya."],
+    ["Ini dia kode yang kamu ubah dan jalankan di robotmu!", "Kode yang diubah " + nama + " di robotnya."],
     ["+<<Selisih>>", kenaikan],
     ["<<Nilai Pre-Test>>", r[13] === "" ? "-" : String(r[13])],
     ["<<Nilai Post-Test>>", r[14] === "" ? "-" : String(r[14])],
@@ -2063,6 +2063,13 @@ function buildReportCard(r, sampleBlob) {
     ["<<Nama Panggilan Anak>>", nama]
   ];
   pairs.forEach(function (p) { pres.replaceAllText(p[0], p[1]); });
+  // Kotak evaluasi punya tinggi tetap: kecilkan font kalau komentar panjang
+  const evalShape = rcFindShape(karya, "Kepada orang tua");
+  if (evalShape) {
+    const n = evalShape.getText().asString().length;
+    const size = n > 470 ? 10.5 : n > 390 ? 11.5 : n > 310 ? 12.5 : 0;
+    if (size) evalShape.getText().getTextStyle().setFontSize(size);
+  }
   pres.saveAndClose();
   return file.getUrl();
 }
