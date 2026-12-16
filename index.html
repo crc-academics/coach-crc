@@ -379,6 +379,21 @@
     .form-hero p { font-size: 0.9rem; color: var(--ink-2); margin-top: 4px; }
 
     /* Form sections & fields */
+    .kid-card { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 10px; background: #fff; }
+    .kid-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .kid-name { font-weight: 700; color: var(--ink); }
+    .kid-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+    .kid-seg label { margin: 0; padding: 8px 14px; font-size: 0.88rem; cursor: pointer; color: var(--ink-2); min-height: 40px; display: flex; align-items: center; }
+    .kid-seg input { position: absolute; opacity: 0; pointer-events: none; }
+    .kid-seg input:checked + span { font-weight: 700; }
+    .kid-seg label:has(input:checked) { background: #E8F5EE; color: #14683B; }
+    .kid-seg label.is-absent:has(input:checked) { background: #FDECEA; color: #9B2C20; }
+    .kid-seg label:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: -2px; }
+    .kid-grade { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
+    .kid-grade .grade-row { display: grid; grid-template-columns: 1fr 150px; gap: 8px; align-items: center; margin-bottom: 8px; font-size: 0.88rem; color: var(--ink-2); }
+    .kid-total { font-size: 0.88rem; font-weight: 700; color: var(--ink); margin: 6px 0 10px; }
+    .kid-legend { font-size: 0.8rem; color: var(--ink-3); margin-bottom: 8px; }
+    @media (max-width: 520px) { .kid-grade .grade-row { grid-template-columns: 1fr; } }
     .section-label {
       display: flex;
       align-items: center;
@@ -1233,6 +1248,11 @@
               <span id="errPhoto" class="field-error">Bukti foto kelas ber-geotag wajib diunggah (maks 10 MB).</span>
             </div>
 
+            <div class="section-label">4. Absen Anak</div>
+            <div id="kidsWrap">
+              <p class="hint-top">Pilih sesi dulu, daftar anak muncul otomatis dari tab Class-Session.</p>
+            </div>
+
             <div id="formAlert" class="alert-box alert-danger" role="alert">
               <div id="formAlertMsg"></div>
             </div>
@@ -2010,16 +2030,96 @@
     function onAbsSessionChange() {
       const it = currentAbsItem();
       const box = $("absSummary");
-      if (!it) { box.style.display = "none"; return; }
+      if (!it) { box.style.display = "none"; renderKids(); return; }
       const tp = timePartsFromRange(it.time);
       $("startTime").value = tp.start;
       $("endTime").value = tp.end;
       box.style.display = "block";
       box.textContent = `${it.branch} · ${it.materi} · ${it.dayDate} · jadwal ${it.time}. Coach Final: ${it.finalCoach}.` + (it.done ? " Sesi ini sudah pernah kamu absen, mengirim lagi akan memperbarui datanya." : "");
       clearFieldError("absSession", "errAbsSession");
+      renderKids();
     }
     $("absSession").addEventListener("change", onAbsSessionChange);
     $("absSub").addEventListener("change", renderAbsenSessions);
+
+
+    /* ---- Absen anak + report card Day 2 ---- */
+    const SKILLS = [
+      "Membaca dan mengubah kode (Individu)",
+      "Merakit dan menguji robot (Tim)",
+      "Mencari dan memperbaiki masalah (Individu)",
+      "Kerja sama dan tantangan (Tim)"
+    ];
+    const SKILL_OPTS = [
+      ["", "Pilih skor"],
+      ["1", "1 · masih dibantu coach"],
+      ["2", "2 · sedikit petunjuk"],
+      ["3", "3 · bisa sendiri, bantu teman"]
+    ];
+    function levelOf(t) { return t >= 10 ? "Mahir" : t >= 7 ? "Berkembang" : "Mulai Berkembang"; }
+    function esc(x) { return String(x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+    function renderKids() {
+      const wrap = $("kidsWrap");
+      const it = currentAbsItem();
+      if (!it) { wrap.innerHTML = '<p class="hint-top">Pilih sesi dulu, daftar anak muncul otomatis dari tab Class-Session.</p>'; return; }
+      const kids = it.students || [];
+      if (!kids.length) { wrap.innerHTML = '<p class="hint-top">Belum ada nama anak untuk sesi ini di tab Class-Session (kolom Student 1-6). Absen kelas tetap bisa dikirim.</p>'; return; }
+      let h = it.day2
+        ? '<p class="hint-top">Day 2: untuk anak yang hadir, isi nilai report card. Skor 1 = masih dibantu coach, 2 = bisa dengan sedikit petunjuk, 3 = bisa sendiri dan membantu teman. Nilai pre-test dan post-test terisi otomatis dari hasil tes.</p>'
+        : '<p class="hint-top">Tandai hadir atau tidak hadir untuk tiap anak.</p>';
+      kids.forEach((n, i) => {
+        h += `<div class="kid-card" data-kid="${i}">
+          <div class="kid-head"><span class="kid-name">${esc(n)}</span>
+            <div class="kid-seg" role="radiogroup" aria-label="Kehadiran ${esc(n)}">
+              <label><input type="radio" name="kid${i}" value="1" checked><span>Hadir</span></label>
+              <label class="is-absent"><input type="radio" name="kid${i}" value="0"><span>Tidak hadir</span></label>
+            </div></div>`;
+        if (it.day2) {
+          h += `<div class="kid-grade">` + SKILLS.map((sk, k) =>
+            `<div class="grade-row"><span>${sk}</span><select class="control kid-skill" data-k="${k}" aria-label="${esc(sk)} ${esc(n)}">${SKILL_OPTS.map((o) => `<option value="${o[0]}">${o[1]}</option>`).join("")}</select></div>`).join("") +
+            `<div class="kid-total">Total: <span class="kt">-</span> dari 12 · <span class="kl">-</span></div>
+             <input type="text" class="control kid-uniq" maxlength="300" placeholder="Keunikan anak di kelas (opsional)" aria-label="Keunikan ${esc(n)}"></div>`;
+        }
+        h += `</div>`;
+      });
+      wrap.innerHTML = h;
+      wrap.querySelectorAll(".kid-card").forEach(syncKidCard);
+    }
+    function syncKidCard(card) {
+      const present = card.querySelector('input[type=radio][value="1"]').checked;
+      const g = card.querySelector(".kid-grade");
+      if (!g) return;
+      g.style.display = present ? "" : "none";
+      const sel = [...card.querySelectorAll(".kid-skill")].map((x) => Number(x.value));
+      const full = sel.every((n) => n > 0);
+      const t = sel.reduce((a, b) => a + b, 0);
+      card.querySelector(".kt").textContent = full ? t : "-";
+      card.querySelector(".kl").textContent = full ? levelOf(t) : "-";
+    }
+    $("kidsWrap").addEventListener("change", (e) => {
+      const card = e.target.closest(".kid-card");
+      if (card) syncKidCard(card);
+    });
+    function collectKids() {
+      const it = currentAbsItem();
+      if (!it || !(it.students || []).length) return { items: [], error: "" };
+      const items = [];
+      let error = "";
+      $("kidsWrap").querySelectorAll(".kid-card").forEach((card) => {
+        const nama = it.students[Number(card.dataset.kid)];
+        const hadir = card.querySelector('input[type=radio][value="1"]').checked;
+        const o = { nama, hadir };
+        if (it.day2 && hadir) {
+          const sk = [...card.querySelectorAll(".kid-skill")].map((x) => Number(x.value));
+          if (sk.some((n) => !n)) { if (!error) error = `Nilai report card ${nama} belum lengkap. Isi 4 keterampilan.`; }
+          o.skor = sk;
+          o.keunikan = card.querySelector(".kid-uniq").value.trim();
+        }
+        items.push(o);
+      });
+      return { items, error };
+    }
 
     function resetAbsenSession() {
       $("absSub").checked = false;
@@ -2047,6 +2147,8 @@
       if (!start) { setFieldError("startTime", "errStartTime"); ok = false; } else clearFieldError("startTime", "errStartTime");
       if (!end || (start && end <= start)) { setFieldError("endTime", "errEndTime"); ok = false; } else clearFieldError("endTime", "errEndTime");
       if (!state.classPhoto) { setFieldError("uploadZone", "errPhoto"); ok = false; } else clearFieldError("uploadZone", "errPhoto");
+      const kids = collectKids();
+      if (kids.error) { $("formAlertMsg").textContent = kids.error; $("formAlert").classList.add("show"); ok = false; }
       if (!ok) return;
 
       const btn = $("btnSubmit");
@@ -2064,6 +2166,7 @@
             jamMulai: start,
             jamSelesai: end,
             catatan: $("absNote").value.trim(),
+            anak: kids.items,
             photo: { fileName: state.classPhoto.name, mimeType: state.classPhoto.mimeType, base64: state.classPhoto.base64 }
           })
         });
@@ -2080,6 +2183,7 @@
           ["Status", $("absStatus").value],
           ["Jam Aktual", `${start} - ${end}`]
         ];
+        if (kids.items.length) summary.push(["Anak hadir", `${kids.items.filter((k) => k.hadir).length} dari ${kids.items.length}`]);
         resetAbsenSession();
         loadMyClasses();
         showReceipt("Absen kelas tercatat!", "Data masuk ke tabel jadwal Class-Session dan foto tersimpan di Drive.", summary, data.photoUrl, "3", "Absen Sesi Lainnya");

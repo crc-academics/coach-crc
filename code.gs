@@ -511,6 +511,8 @@ function readSessionRows() {
   const hasAbsenCols = sh.getMaxColumns() >= ABSEN_COL_START + ABSEN_HEADERS.length - 1;
   const absen = (hasAbsenCols && src.total > 0)
     ? sh.getRange(src.startR, ABSEN_COL_START, src.total, ABSEN_HEADERS.length).getDisplayValues() : [];
+  const stuCols = (src.total > 0 && sh.getMaxColumns() >= STUDENT_COL_START + STUDENT_COUNT - 1)
+    ? sh.getRange(src.startR, STUDENT_COL_START, src.total, STUDENT_COUNT).getDisplayValues() : [];
   const rows = src.rows.map(function (x) {
     const v = src.vals[x.idx];
     const a = absen[x.idx] || [];
@@ -519,6 +521,7 @@ function readSessionRows() {
     return {
       row: src.startR + x.idx,
       slot: s,
+      students: (stuCols[x.idx] || []).map(function (n) { return String(n || "").trim(); }).filter(Boolean),
       v: [
         s.slotId, s.branch, s.week, s.dayDate, s.time, s.materi,
         String(v[7] || "").trim(), valid, coachNameFromCell(v[9]), "",
@@ -1653,7 +1656,8 @@ function listClassesForCoach(ss, emailLower) {
     const done = Boolean(String(r[11] || "").trim());
     const item = {
       slotId: slotId, branch: r[1], week: r[2], dayDate: r[3], time: r[4], materi: materi,
-      finalCoach: finalCoach, status: String(r[10] || ""), done: done
+      finalCoach: finalCoach, status: String(r[10] || ""), done: done,
+      students: x.students || [], day2: /day 2$/i.test(materi)
     };
     if (finalCoach.toLowerCase() === info.name.toLowerCase()) {
       out.mine.push(item);
@@ -1699,6 +1703,9 @@ function handleSubmitAbsen(ss, body) {
     if (info.validasi[materi] !== "oke") return { ok: false, message: "Bukti training " + materi + " kamu belum berstatus Oke, jadi belum bisa menggantikan." };
   }
 
+  const anakCheck = validateAnakInput(body.anak, hit.students || [], /day 2$/i.test(materi));
+  if (!anakCheck.ok) return anakCheck;
+
   const tp = hpTimeParts(row[4]);
   const start = String(body.jamMulai || tp.start || "").trim();
   const end = String(body.jamSelesai || tp.end || "").trim();
@@ -1717,11 +1724,107 @@ function handleSubmitAbsen(ss, body) {
   ]]);
   classSheet.getRange(rowIdx, ABSEN_COL_START + 6).setFormula(makePhotoFormula(photoUrl));
 
+  const anakSaved = saveAnakRows(ss, {
+    slotId: slotId, branch: row[1], dayDate: row[3], materi: materi, coach: info.name, email: info.email, nowWib: nowWib
+  }, anakCheck.items);
+
   return {
     ok: true,
     message: "Absen kelas tersimpan.",
+    anakSaved: anakSaved,
     photoUrl: photoUrl,
     summary: { slotId: slotId, branch: row[1], dayDate: row[3], materi: materi, status: status, coach: info.name },
     timestamp: nowWib
   };
+}
+
+
+// ===== Absen anak + nilai report card (Day 2) =====
+const ANAK_SHEET_NAME = "[DEC26]Absen-Anak";
+const ANAK_HEADERS = [
+  "Timestamp", "Slot ID", "Cabang", "Tanggal Sesi", "Materi", "Nama Anak", "Kehadiran",
+  "Membaca & Mengubah Kode (1-3)", "Merakit & Menguji Robot (1-3)", "Mencari & Memperbaiki Masalah (1-3)", "Kerja Sama & Tantangan (1-3)",
+  "Total (dari 12)", "Level", "Pre-Test (dari 15)", "Post-Test (dari 15)", "Keunikan Anak di Kelas",
+  "Coach", "Email Coach"
+];
+
+function reportLevel(total) {
+  return total >= 10 ? "Mahir" : total >= 7 ? "Berkembang" : "Mulai Berkembang";
+}
+
+// anak: [{nama, hadir:true|false, skor:[a,b,c,d], keunikan}]. Day 2: anak yang hadir wajib punya 4 skor 1-3.
+function validateAnakInput(anak, students, day2) {
+  if (!students.length) return { ok: true, items: [] };
+  if (!Array.isArray(anak) || !anak.length) return { ok: false, message: "Absen anak belum diisi. Tandai hadir atau tidak hadir untuk tiap anak." };
+  const byName = {};
+  students.forEach(function (n) { byName[n.toLowerCase()] = n; });
+  const items = [];
+  const seen = {};
+  for (let i = 0; i < anak.length; i++) {
+    const a = anak[i] || {};
+    const nama = byName[String(a.nama || "").trim().toLowerCase()];
+    if (!nama) return { ok: false, message: "Nama anak \"" + String(a.nama || "") + "\" tidak ada di daftar sesi ini. Muat ulang halaman." };
+    seen[nama] = true;
+    const hadir = a.hadir === true;
+    const it = { nama: nama, hadir: hadir, skor: null, keunikan: "" };
+    if (day2 && hadir) {
+      const sk = (Array.isArray(a.skor) ? a.skor : []).map(Number);
+      if (sk.length !== 4 || sk.some(function (n) { return n !== 1 && n !== 2 && n !== 3; })) {
+        return { ok: false, message: "Nilai report card " + nama + " belum lengkap. Isi 4 keterampilan dengan skor 1 sampai 3." };
+      }
+      it.skor = sk;
+      it.keunikan = String(a.keunikan || "").replace(/\s+/g, " ").trim().slice(0, 300);
+    }
+    items.push(it);
+  }
+  const missing = students.filter(function (n) { return !seen[n]; });
+  if (missing.length) return { ok: false, message: "Anak belum diabsen: " + missing.join(", ") + "." };
+  return { ok: true, items: items };
+}
+
+// Nilai pre/post dari tab hasil tes (cocokkan nama + jalur Builder/Engineer; pre dari Day 1, post dari Day 2).
+function lookupPrePost(ss, nama, materi) {
+  const out = { pre: "", post: "" };
+  const sh = ss.getSheetByName(testResultSheetName());
+  if (!sh || sh.getLastRow() < 2) return out;
+  const prefix = /engineer/i.test(materi) ? "ED" : "BD";
+  const vals = sh.getRange(2, 1, sh.getLastRow() - 1, 10).getDisplayValues();
+  const key = nama.toLowerCase();
+  vals.forEach(function (r) {
+    if (String(r[6]).trim().toLowerCase() !== key) return;
+    const code = String(r[4]);
+    if (code.indexOf(prefix) !== 0) return;
+    if (r[5] === "pre" && (code === prefix + "1" || !out.pre)) out.pre = Number(r[9]);
+    if (r[5] === "post" && (code === prefix + "2" || !out.post)) out.post = Number(r[9]);
+  });
+  return out;
+}
+
+function saveAnakRows(ss, meta, items) {
+  if (!items.length) return 0;
+  const ext = SpreadsheetApp.openById(CONFIG.SCHEDULE_SPREADSHEET_ID);
+  const sh = getOrCreateSupportSheet(ext, ANAK_SHEET_NAME, ANAK_HEADERS);
+  const last = sh.getLastRow();
+  const existing = {};
+  if (last >= 2) {
+    sh.getRange(2, 2, last - 1, 5).getDisplayValues().forEach(function (r, i) {
+      existing[String(r[0]) + "|" + String(r[4]).toLowerCase()] = i + 2;
+    });
+  }
+  const isDay2 = /day 2$/i.test(meta.materi);
+  items.forEach(function (it) {
+    const sk = it.skor || ["", "", "", ""];
+    const total = it.skor ? sk[0] + sk[1] + sk[2] + sk[3] : "";
+    const pp = (isDay2 && it.hadir) ? lookupPrePost(ss, it.nama, meta.materi) : { pre: "", post: "" };
+    const row = [
+      meta.nowWib, meta.slotId, meta.branch, meta.dayDate, meta.materi, it.nama, it.hadir ? "Hadir" : "Tidak Hadir",
+      sk[0], sk[1], sk[2], sk[3], total, it.skor ? reportLevel(total) : "", pp.pre, pp.post, it.keunikan,
+      meta.coach, meta.email
+    ];
+    const at = existing[meta.slotId + "|" + it.nama.toLowerCase()];
+    const r = at || (sh.getLastRow() + 1);
+    sh.getRange(r, 1, 1, row.length).setValues([row]);
+    if (!at) existing[meta.slotId + "|" + it.nama.toLowerCase()] = r;
+  });
+  return items.length;
 }
