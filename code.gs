@@ -1822,12 +1822,13 @@ function validateAnakInput(anak, students, day2, sessionRows, slotId, fotoRobot,
       }
       it.skor = sk;
       it.panggilan = String(a.panggilan || "").replace(/\s+/g, " ").trim().slice(0, 30);
-      it.keunikan = String(a.menonjol || "").replace(/\s+/g, " ").trim().slice(0, 300);
+      it.keunikan = String(a.menonjol || "").replace(/\s+/g, " ").trim();
       it.saran = String(a.saran || "").replace(/\s+/g, " ").trim().slice(0, 200);
       it.fotoAnak = String(a.fotoAnak || "").trim();
       it.fotoKode = String(a.fotoKode || "").trim();
       if (it.panggilan.length < 2) return { ok: false, message: "Nama panggilan " + nama + " belum diisi." };
       if (it.keunikan.length < 30) return { ok: false, message: "Komentar \"yang menonjol\" untuk " + nama + " minimal 30 karakter, tulis satu kalimat utuh." };
+      if (it.keunikan.length > 140) return { ok: false, message: "Kalimat \"yang menonjol\" untuk " + nama + " maksimal 140 huruf (sekarang " + it.keunikan.length + "), supaya muat di report card." };
       if (!isDriveUrl(it.fotoAnak)) return { ok: false, message: "Foto " + nama + " belum diunggah." };
       if (!isDriveUrl(it.fotoKode)) return { ok: false, message: "Foto kode " + nama + " belum diunggah." };
       it.fotoAnakSlide = String(a.fotoAnakSlide || "").trim();
@@ -2002,14 +2003,19 @@ function rcOutputFolder() {
   return it.hasNext() ? it.next() : root.createFolder("report-card");
 }
 
+// Isian coach disisipkan di tengah kalimat template, jadi huruf awal dikecilkan (kecuali singkatan
+// seperti LED) dan tanda baca di ujung dibuang. Sama dengan flowText di form coach.
+function rcFlow(text) {
+  const t = String(text || "").replace(/\s+/g, " ").trim().replace(/[.!? ]+$/, "");
+  return t.length > 1 && /[A-Z]/.test(t[0]) && !/[A-Z]/.test(t[1]) ? t[0].toLowerCase() + t.slice(1) : t;
+}
+
 // r = baris Absen-Anak (array 0-based sesuai ANAK_HEADERS)
 function buildReportCard(r, sampleBlob) {
   const nama = String(r[21] || String(r[5]).split(" ")[0]);
   const track = /engineer/i.test(r[4]) ? "Engineer" : "Builder";
   const total = Number(r[11]);
-  const saran = String(r[22] || "").trim();
-  let menonjol = String(r[15] || "").trim();
-  if (!/[.!?]$/.test(menonjol)) menonjol += ".";
+  const menonjol = rcFlow(r[15]);
   const kenaikan = String(r[28] || "") || "-";
   const file = DriveApp.getFileById(CONFIG.REPORT_TEMPLATE_ID)
     .makeCopy("Report Card - " + nama + " - " + r[2] + " - " + track + " - " + r[1], rcOutputFolder());
@@ -2041,15 +2047,10 @@ function buildReportCard(r, sampleBlob) {
   rcPutImage(karya, rcFindShape(karya, "<<kode robot>>"), r[31], sampleBlob);
 
   const pairs = [
-    // evaluasi coach, bahasa untuk orang tua (kalimat panjang dulu)
-    ["<<Nama Panggilan Anak>> menampilkan hal unik di kelas seperti <<Keunikan Anak di kelas>>. Terima kasih <<Nama Panggilan Anak>>, sampai jumpa di kelas selanjutnya.",
-      "Yang paling menonjol dari " + nama + ": " + menonjol + (saran ? " Saran untuk di rumah: " + saran.replace(/\.?$/, ".") : "") + " Sampai jumpa di kelas selanjutnya."],
-    ["Dear <<Nama Panggilan Anak>>,", "Kepada orang tua " + nama + ","],
-    ["Skor Kamu", nama.length <= 12 ? "Skor " + nama : "Skor Anak"],
-    ["Robot Rakitanmu", "Robot Rakitan " + nama],
-    ["Yeay! ini robot yang kamu rakit dan uji di kelas.", "Robot yang dirakit " + nama + " bersama timnya."],
-    ["Kode di Robotmu", "Kode di Robot " + nama],
-    ["Ini dia kode yang kamu ubah dan jalankan di robotmu!", "Kode yang diubah " + nama + " di robotnya."],
+    // Teks evaluasi, judul, dan caption sudah ditulis untuk orang tua langsung di template.
+    // Yang diisi di sini hanya nilai: kalimat "menonjol" sudah dirapikan lewat rcFlow.
+    ["<<Keunikan Anak di kelas>>", menonjol],
+    ["+<<Selisih>> poin", kenaikan],
     ["+<<Selisih>>", kenaikan],
     ["<<Nilai Pre-Test>>", r[13] === "" ? "-" : String(r[13])],
     ["<<Nilai Post-Test>>", r[14] === "" ? "-" : String(r[14])],
@@ -2062,11 +2063,13 @@ function buildReportCard(r, sampleBlob) {
     ["<<Nama Panggilan Anak>>", nama]
   ];
   pairs.forEach(function (p) { pres.replaceAllText(p[0], p[1]); });
+  // Template menulis "+<<Selisih>> poin"; teks kenaikan sudah memuat kata "poin" sendiri
+  [" ", "\u00a0"].forEach(function (sp) { pres.replaceAllText(kenaikan + sp + "poin", kenaikan); });
   // Kotak evaluasi punya tinggi tetap: kecilkan font kalau komentar panjang
-  const evalShape = rcFindShape(karya, "Kepada orang tua");
+  const evalShape = rcFindShape(karya, "Kepada Bapak/Ibu");
   if (evalShape) {
     const n = evalShape.getText().asString().length;
-    const size = n > 470 ? 10.5 : n > 390 ? 11.5 : n > 310 ? 12.5 : 0;
+    const size = n > 520 ? 9.5 : n > 430 ? 10.5 : 0; // template memakai 11.5
     if (size) evalShape.getText().getTextStyle().setFontSize(size);
   }
   pres.saveAndClose();
@@ -2105,4 +2108,3 @@ function buildPendingReportCards() {
     lock.releaseLock();
   }
 }
-
