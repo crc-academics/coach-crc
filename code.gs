@@ -27,6 +27,8 @@ const CONFIG = {
   SCHEDULE_SPREADSHEET_ID: "1gHSmrPoXBt_Qsxoduq83hlSr6soi6DYUY6NPerVCa4s",
   SCHEDULE_TAB: "[DEC26]Class-Session",
   SCHEDULE_TAB_GID: 1046408687,
+  STUDENT_TAB: "[DEC26]DATA-STUDENT-ALL",
+  STUDENT_OPTIONS_TAB: "_Opsi_Student",
   HP_TABLE_HEADER_ROW: 3,
 
   TRAINING_DRIVE_FOLDER_ID: "13ov5X2ZX27CZIgNgRz1_fqSxRySTihLu",
@@ -94,15 +96,19 @@ const COACH_COL_WIDTHS = [
   96, 138, 200
 ];
 
-// Kolom absen di tab [DEC26]Class-Session (SSOT 4), mulai kolom O (15). Kolom A-N dipakai jadwal.
-// Urutan: O Status Kehadiran, P Tanggal Absen, Q Jam Aktual, R Coach yang Mengajar, S Email Coach,
-// T Kode Kelas, U Foto Kelas (Geotag), V Validasi Training, W Catatan / Alasan Beda Jadwal, X Timestamp Submit
-const ABSEN_COL_START = 15;
+// Layout tab [DEC26]Class-Session: A-N jadwal (L-N sistem), O-T data siswa (Student 1-6),
+// U-AD absen kelas. Dropdown siswa mengikuti nama cabang di kolom B.
+const STUDENT_COL_START = 15;
+const STUDENT_COUNT = 6;
+const ABSEN_COL_START = STUDENT_COL_START + STUDENT_COUNT;
+// Urutan absen: Status Kehadiran, Tanggal Absen, Jam Aktual, Coach yang Mengajar, Email Coach,
+// Kode Kelas, Foto Kelas (Geotag), Validasi Training, Catatan / Alasan Beda Jadwal, Timestamp Submit
 const ABSEN_HEADERS = [
   "Status Kehadiran", "Tanggal Absen", "Jam Aktual", "Coach yang Mengajar", "Email Coach",
   "Kode Kelas", "Foto Kelas (Geotag)", "Validasi Training", "Catatan / Alasan Beda Jadwal", "Timestamp Submit"
 ];
 const ABSEN_COL_WIDTHS = [120, 105, 115, 175, 195, 90, 125, 110, 240, 145];
+const STUDENT_WIDTH = 170;
 
 const LOG_AVAILABILITY_HEADERS = [
   "Timestamp", "Nama Coach", "Email Coach", "No. HP",
@@ -523,18 +529,40 @@ function readSessionRows() {
   return { sheet: sh, rows: rows };
 }
 
-// Header + lebar kolom absen (O-X) di tab jadwal, dan status awal "Belum Absen" untuk baris sesi.
+// Menyiapkan kolom O-AD di tab jadwal: Student 1-6 (O-T) dan absen (U-AD), plus status awal "Belum Absen".
+// Layout lama (absen langsung di kolom O) dirapikan dulu dengan menyisipkan 6 kolom siswa sebelum absen.
 function ensureAbsenColumns(sh) {
-  const need = ABSEN_COL_START + ABSEN_HEADERS.length - 1;
-  if (sh.getMaxColumns() < need) sh.insertColumnsAfter(sh.getMaxColumns(), need - sh.getMaxColumns());
   const hr = CONFIG.HP_TABLE_HEADER_ROW;
-  const head = sh.getRange(hr, ABSEN_COL_START, 1, ABSEN_HEADERS.length);
-  if (String(sh.getRange(hr, ABSEN_COL_START).getDisplayValue()) !== ABSEN_HEADERS[0]) {
-    head.setValues([ABSEN_HEADERS]).setBackground(HP_NAVY).setFontColor("#FFFFFF").setFontWeight("bold")
-      .setFontFamily("Arial").setFontSize(10).setHorizontalAlignment("center").setVerticalAlignment("middle").setWrap(true);
-    ABSEN_COL_WIDTHS.forEach(function (px, i) { sh.setColumnWidth(ABSEN_COL_START + i, px); });
-    try { sh.getRange(hr - 1, ABSEN_COL_START).setValue("Absen kelas (diisi otomatis dari portal coach, jangan diubah manual)"); } catch (e) {}
+  const need = ABSEN_COL_START + ABSEN_HEADERS.length - 1;
+  if (sh.getMaxColumns() >= STUDENT_COL_START &&
+      String(sh.getRange(hr, STUDENT_COL_START).getDisplayValue()) === ABSEN_HEADERS[0]) {
+    sh.insertColumnsBefore(STUDENT_COL_START, STUDENT_COUNT);
   }
+  if (sh.getMaxColumns() < need) sh.insertColumnsAfter(sh.getMaxColumns(), need - sh.getMaxColumns());
+
+  const style = function (rng) {
+    rng.setBackground(HP_NAVY).setFontColor("#FFFFFF").setFontWeight("bold").setFontFamily("Arial")
+      .setFontSize(10).setHorizontalAlignment("center").setVerticalAlignment("middle").setWrap(true);
+  };
+  const studentHead = [];
+  for (let i = 1; i <= STUDENT_COUNT; i++) studentHead.push("Student " + i);
+  const sHead = sh.getRange(hr, STUDENT_COL_START, 1, STUDENT_COUNT);
+  if (String(sh.getRange(hr, STUDENT_COL_START).getDisplayValue()) !== studentHead[0]) {
+    sHead.setValues([studentHead]);
+    style(sHead);
+    for (let i = 0; i < STUDENT_COUNT; i++) sh.setColumnWidth(STUDENT_COL_START + i, STUDENT_WIDTH);
+  }
+  const aHead = sh.getRange(hr, ABSEN_COL_START, 1, ABSEN_HEADERS.length);
+  if (String(sh.getRange(hr, ABSEN_COL_START).getDisplayValue()) !== ABSEN_HEADERS[0]) {
+    aHead.setValues([ABSEN_HEADERS]);
+    style(aHead);
+    ABSEN_COL_WIDTHS.forEach(function (px, i) { sh.setColumnWidth(ABSEN_COL_START + i, px); });
+  }
+  try {
+    sh.getRange(hr - 1, STUDENT_COL_START).setValue("Data siswa (pilih dari dropdown, daftar mengikuti cabang)");
+    sh.getRange(hr - 1, ABSEN_COL_START).setValue("Absen kelas (diisi otomatis dari portal coach, jangan diubah manual)");
+  } catch (e) {}
+
   const startR = hr + 1;
   const last = sh.getLastRow();
   if (last < startR) return;
@@ -546,6 +574,51 @@ function ensureAbsenColumns(sh) {
     return [has && !String(st[i][0] || "").trim() ? "Belum Absen" : st[i][0]];
   });
   sh.getRange(startR, ABSEN_COL_START, n, 1).setValues(out);
+}
+
+// Tab bantu _Opsi_Student: satu kolom per cabang, isinya nama siswa dari [DEC26]DATA-STUDENT-ALL
+// (kolom B package_name diawali nama cabang, kolom N name). Murni formula, ikut terisi saat data siswa bertambah.
+function ensureStudentOptionsSheet(ext) {
+  let opt = ext.getSheetByName(CONFIG.STUDENT_OPTIONS_TAB);
+  if (!opt) opt = ext.insertSheet(CONFIG.STUDENT_OPTIONS_TAB);
+  const q = "'" + CONFIG.STUDENT_TAB + "'!";
+  const cols = HP_BRANCH_LIST.length;
+  if (opt.getMaxColumns() < cols) opt.insertColumnsAfter(opt.getMaxColumns(), cols - opt.getMaxColumns());
+  opt.getRange(1, 1, 1, cols).setValues([HP_BRANCH_LIST]).setFontWeight("bold");
+  const formulas = HP_BRANCH_LIST.map(function (_, i) {
+    const c = columnLetter_(i + 1);
+    return '=IFERROR(SORT(UNIQUE(FILTER(' + q + '$N$2:$N, LEFT(' + q + '$B$2:$B, LEN(' + c + '$1))=' + c + '$1, ' + q + '$N$2:$N<>""))),"")';
+  });
+  const cur = opt.getRange(2, 1, 1, cols).getFormulas()[0];
+  if (cur.join("|") !== formulas.join("|")) opt.getRange(2, 1, 1, cols).setFormulas([formulas]);
+  if (!opt.isSheetHidden() && ext.getSheets().length > 1) opt.hideSheet();
+  return opt;
+}
+
+function columnLetter_(n) {
+  let s = "";
+  while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
+  return s;
+}
+
+// Dropdown Student 1-6 per baris: daftar nama dari kolom cabang yang sama dengan kolom B baris itu.
+function applyStudentDropdowns(ext, table, n, startR) {
+  const opt = ensureStudentOptionsSheet(ext);
+  const branches = table.getRange(startR, 2, n, 1).getDisplayValues();
+  const maxOpt = 400;
+  const rules = branches.map(function (r) {
+    const bi = HP_BRANCH_LIST.indexOf(String(r[0] || "").trim());
+    if (bi === -1) return null;
+    return SpreadsheetApp.newDataValidation()
+      .requireValueInRange(opt.getRange(2, bi + 1, maxOpt, 1), true).setAllowInvalid(true)
+      .setHelpText("Pilih siswa dari cabang ini.").build();
+  });
+  const grid = rules.map(function (rule) {
+    const row = [];
+    for (let i = 0; i < STUDENT_COUNT; i++) row.push(rule);
+    return row;
+  });
+  table.getRange(startR, STUDENT_COL_START, n, STUDENT_COUNT).setDataValidations(grid);
 }
 
 function readScheduleFromHpTable() {
@@ -643,6 +716,7 @@ function prepareHpSourceTable(ext, table) {
   table.getRange(startR, 7, m, 1).setNumberFormat("@");
   try { table.setColumnWidth(6, 140); } catch (e) {}
   ensureAbsenColumns(table);
+  applyStudentDropdowns(ext, table, n + 60, startR);
   try {
     table.getRange(2, 1).setValue("1 baris = 1 sesi. SA mengisi kolom Week, Cabang, Track, Sesi, Tanggal, dan Jam (baris baru ditulis di bawah baris terakhir). Hari dan Slot ID terisi otomatis. Coach Lolos Training otomatis dari status Oke tim HQ. Coach Final diisi HQ. Kolom L-N untuk sistem (jangan diubah).");
   } catch (e) {}
