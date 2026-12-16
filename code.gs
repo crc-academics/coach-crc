@@ -1904,6 +1904,7 @@ function saveAnakRows(ss, meta, items) {
     const at = existing[meta.slotId + "|" + it.nama.toLowerCase()];
     const r = at || (sh.getLastRow() + 1);
     sh.getRange(r, 1, 1, row.length).setValues([row]);
+    sh.getRange(r, 1, 1, row.length).setBackground(it.hadir ? null : "#FEE2E2");
     if (!at) existing[meta.slotId + "|" + it.nama.toLowerCase()] = r;
   });
   return items.length;

@@ -2432,6 +2432,7 @@
           const t = kids.items.filter((k) => !k.hadir).map((k) => k.nama + (k.susulan ? " (susulan dijadwalkan)" : " (susulan belum ditentukan)"));
           summary.push(["Anak hadir", `${h.length}: ${h.join(", ") || "-"}`]);
           if (t.length) summary.push(["Tidak hadir", t.join("; ")]);
+          if (it.day2 && h.length) summary.push(["Report card", "Dibuat otomatis, link muncul di tab Absen-Anak dalam sekitar 1 menit"]);
         }
         resetAbsenSession();
         loadMyClasses();
