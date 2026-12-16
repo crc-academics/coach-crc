@@ -390,7 +390,7 @@
     .kid-seg label.is-absent:has(input:checked) { background: #FDECEA; color: #9B2C20; }
     .kid-seg label:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: -2px; }
     .kid-grade { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
-    .kid-grade .grade-row { display: grid; grid-template-columns: 1fr 150px; gap: 8px; align-items: center; margin-bottom: 8px; font-size: 0.88rem; color: var(--ink-2); }
+    .kid-grade .grade-row { display: grid; grid-template-columns: 1fr 230px; gap: 8px; align-items: center; margin-bottom: 8px; font-size: 0.88rem; color: var(--ink-2); }
     .kid-total { font-size: 0.88rem; font-weight: 700; color: var(--ink); margin: 6px 0 10px; }
     .kid-legend { font-size: 0.8rem; color: var(--ink-3); margin-bottom: 8px; }
     @media (max-width: 520px) { .kid-grade .grade-row { grid-template-columns: 1fr; } }
@@ -882,6 +882,9 @@
               <span id="txtLogin">Masuk</span>
             </button>
           </div>
+          <div style="margin-top:14px;padding-top:14px;border-top:1px dashed var(--line);">
+            <button type="button" id="btnDemo" class="btn btn-ghost">Coba mode demo (data contoh, tidak terkirim)</button>
+          </div>
         </form>
       </div>
     </section>
@@ -957,6 +960,7 @@
 
       
       <!-- ==================== TAB 1: FORM KETERSEDIAAN ==================== -->
+ <div id="demoBanner" class="alert-box alert-danger" style="display:none;margin-bottom:12px;" role="status"><strong>MODE DEMO.</strong> Coach dan anak di sini contoh. Tombol kirim tidak menyimpan apa pun, jadi bisa dicoba berulang. <a href="?" style="color:inherit;text-decoration:underline;">Keluar dari demo</a></div>
       <div id="panel1" role="tabpanel" aria-labelledby="tabBtn1" class="tab-panel active">
         <div class="box c-navy">
           <div class="form-hero">
@@ -1997,6 +2001,7 @@
     }
 
     async function loadMyClasses() {
+      if (state.demo) { renderAbsenSessions(); return; }
       const st = state.coachStatus;
       if (!st || !GAS_WEB_APP_URL) { renderAbsenSessions(); return; }
       try {
@@ -2164,7 +2169,8 @@
       btn.disabled = true; btn.classList.add("is-loading");
       $("btnSubmitText").textContent = "Mengirim absen...";
       try {
-        const res = await fetch(GAS_WEB_APP_URL, {
+        if (state.demo) await new Promise((r) => setTimeout(r, 700));
+        const res = state.demo ? { json: async () => ({ ok: true, photoUrl: "" }) } : await fetch(GAS_WEB_APP_URL, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify({
@@ -2200,7 +2206,7 @@
         }
         resetAbsenSession();
         loadMyClasses();
-        showReceipt("Absen kelas tercatat!", "Data masuk ke tabel jadwal Class-Session dan foto tersimpan di Drive.", summary, data.photoUrl, "3", "Absen Sesi Lainnya");
+        showReceipt(state.demo ? "Absen kelas tercatat! (DEMO)" : "Absen kelas tercatat!", state.demo ? "Mode demo: data ini tidak dikirim ke Sheet, jadi kamu bisa absen lagi." : "Data masuk ke tabel jadwal Class-Session dan foto tersimpan di Drive.", summary, data.photoUrl, "3", "Absen Sesi Lainnya");
       } catch (err) {
         $("formAlertMsg").textContent = "Gagal terhubung ke server Apps Script: " + err.message;
         $("formAlert").classList.add("show");
@@ -2309,6 +2315,37 @@
     }
 
     initApp();
-  </script>
+  
+    /* ================= MODE DEMO (data contoh, tidak ada yang dikirim) ================= */
+    function enterDemo() {
+      state.demo = true;
+      const kids1 = ["Ananda Putri", "Raka Pratama", "Salsa Nabila", "Dimas Arya", "Kirana Lestari"];
+      const br = "Bogor - Air Mancur Plus";
+      const mk = (slotId, materi, dayDate, iso, students, susulan, day2) => ({
+        slotId, branch: br, week: "Week 1", dayDate, time: "10:00 - 12:00", materi, finalCoach: "Coach Demo",
+        status: "Belum Absen", done: false, iso, students, susulan, day2
+      });
+      state.coachStatus = { found: true, name: "Coach Demo", email: "coach.demo@example.com", branch: br };
+      state.myClasses = {
+        mine: [
+          mk("DEMO-BD1-A", "Builder Day 1", "Senin, 14 Des", "2026-12-14", kids1, [], false),
+          mk("DEMO-BD2-A", "Builder Day 2", "Selasa, 15 Des", "2026-12-15", kids1.slice(0, 4), ["Fajar Ramadhan"], true)
+        ],
+        substitute: []
+      };
+      const fut = [["Builder Day 1", "BD1", [["Kamis, 17 Des", "2026-12-17"], ["Senin, 21 Des", "2026-12-21"]]],
+                   ["Builder Day 2", "BD2", [["Jumat, 18 Des", "2026-12-18"], ["Selasa, 22 Des", "2026-12-22"]]]];
+      state.allSessions = [];
+      fut.forEach(([materi, code, days]) => days.forEach(([dayDate, iso], i) =>
+        state.allSessions.push({ slotId: `DEMO-${code}-F${i}`, branch: br, dayDate, time: "10:00 - 12:00", materi, iso })));
+      ["tabBtn1", "tabBtn2"].forEach((id) => { $(id).style.display = "none"; });
+      $("demoBanner").style.display = "block";
+      showView("viewPortal");
+      switchTab(3);
+      renderAbsenSessions();
+    }
+    $("btnDemo").addEventListener("click", enterDemo);
+    if (new URLSearchParams(location.search).get("demo") === "1") enterDemo();
+</script>
 </body>
 </html>
