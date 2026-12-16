@@ -882,9 +882,6 @@
               <span id="txtLogin">Masuk</span>
             </button>
           </div>
-          <div style="margin-top:14px;padding-top:14px;border-top:1px dashed var(--line);">
-            <button type="button" id="btnDemo" class="btn btn-ghost">Coba mode demo (data contoh, tidak terkirim)</button>
-          </div>
         </form>
       </div>
     </section>
@@ -960,7 +957,7 @@
 
       
       <!-- ==================== TAB 1: FORM KETERSEDIAAN ==================== -->
- <div id="demoBanner" class="alert-box alert-danger" style="display:none;margin-bottom:12px;" role="status"><strong>MODE DEMO.</strong> Coach dan anak di sini contoh. Tombol kirim tidak menyimpan apa pun, jadi bisa dicoba berulang. <a href="?" style="color:inherit;text-decoration:underline;">Keluar dari demo</a></div>
+ <div id="demoBanner" class="alert-box alert-danger" style="display:none;margin-bottom:12px;" role="status"><strong>MODE DEMO.</strong> Coach dan anak di sini contoh. Tombol kirim tidak menyimpan apa pun, jadi bisa dicoba berulang. <a href="./" style="color:inherit;text-decoration:underline;">Keluar dari demo</a></div>
       <div id="panel1" role="tabpanel" aria-labelledby="tabBtn1" class="tab-panel active">
         <div class="box c-navy">
           <div class="form-hero">
@@ -2001,7 +1998,6 @@
     }
 
     async function loadMyClasses() {
-      if (state.demo) { renderAbsenSessions(); return; }
       const st = state.coachStatus;
       if (!st || !GAS_WEB_APP_URL) { renderAbsenSessions(); return; }
       try {
@@ -2169,8 +2165,7 @@
       btn.disabled = true; btn.classList.add("is-loading");
       $("btnSubmitText").textContent = "Mengirim absen...";
       try {
-        if (state.demo) await new Promise((r) => setTimeout(r, 700));
-        const res = state.demo ? { json: async () => ({ ok: true, photoUrl: "" }) } : await fetch(GAS_WEB_APP_URL, {
+        const res = await fetch(GAS_WEB_APP_URL, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify({
@@ -2316,36 +2311,66 @@
 
     initApp();
   
-    /* ================= MODE DEMO (data contoh, tidak ada yang dikirim) ================= */
-    function enterDemo() {
+    /* ================= MODE DEMO =================
+       Login dengan DEMO_EMAIL menjalankan seluruh alur (login, Langkah 1-3) dengan server palsu.
+       Tidak ada yang dikirim ke Apps Script atau Sheet, dan identitas demo tidak disimpan di browser. */
+    const DEMO_EMAIL = "demo@crc.id";
+    function activateDemo() {
+      if (state.demo) return;
       state.demo = true;
-      const kids1 = ["Ananda Putri", "Raka Pratama", "Salsa Nabila", "Dimas Arya", "Kirana Lestari"];
+      const realFetch = window.fetch.bind(window);
       const br = "Bogor - Air Mancur Plus";
+      const kids1 = ["Ananda Putri", "Raka Pratama", "Salsa Nabila", "Dimas Arya", "Kirana Lestari"];
       const mk = (slotId, materi, dayDate, iso, students, susulan, day2) => ({
         slotId, branch: br, week: "Week 1", dayDate, time: "10:00 - 12:00", materi, finalCoach: "Coach Demo",
         status: "Belum Absen", done: false, iso, students, susulan, day2
       });
-      state.coachStatus = { found: true, name: "Coach Demo", email: "coach.demo@example.com", branch: br };
-      state.myClasses = {
-        mine: [
-          mk("DEMO-BD1-A", "Builder Day 1", "Senin, 14 Des", "2026-12-14", kids1, [], false),
-          mk("DEMO-BD2-A", "Builder Day 2", "Selasa, 15 Des", "2026-12-15", kids1.slice(0, 4), ["Fajar Ramadhan"], true)
-        ],
-        substitute: []
+      const all = [];
+      [["Builder Day 1", "BD1", [["Kamis, 17 Des", "2026-12-17"], ["Senin, 21 Des", "2026-12-21"]]],
+       ["Builder Day 2", "BD2", [["Jumat, 18 Des", "2026-12-18"], ["Selasa, 22 Des", "2026-12-22"]]]]
+        .forEach(([materi, code, days]) => days.forEach(([dayDate, iso], i) =>
+          all.push({ slotId: `DEMO-${code}-F${i}`, branch: br, dayDate, time: "10:00 - 12:00", materi, iso })));
+      const picked = [];
+      const status = () => ({
+        found: true, name: "Coach Demo", email: DEMO_EMAIL, branch: br, hasPhone: false, phoneMasked: "",
+        availableSlots: picked.slice(),
+        validasi: { "Builder Day 1": "oke", "Builder Day 2": "oke", "Engineer Day 1": "oke", "Engineer Day 2": "oke" }
+      });
+      const reply = (o) => Promise.resolve(new Response(JSON.stringify(o), { headers: { "Content-Type": "application/json" } }));
+      window.fetch = (url, opts) => {
+        if (!String(url).startsWith(GAS_WEB_APP_URL)) return realFetch(url, opts);
+        if (opts && opts.method === "POST") {
+          let b = {};
+          try { b = JSON.parse(opts.body); } catch (_) {}
+          if (b.action === "submitAvailability") {
+            picked.length = 0;
+            (b.selectedSlots || []).forEach((x) => picked.push(x.slotId));
+          }
+          return new Promise((r) => setTimeout(() => r(reply({ ok: true, photoUrl: "", timestamp: "demo" })), 600)).then((x) => x);
+        }
+        const a = new URL(url).searchParams.get("action");
+        if (a === "coachStatus") return reply({ ok: true, status: status() });
+        if (a === "bootstrap") return reply({ ok: true, coachStatus: status() });
+        if (a === "myClasses") return reply({
+          ok: true, all,
+          mine: [
+            mk("DEMO-BD1-A", "Builder Day 1", "Senin, 14 Des", "2026-12-14", kids1, [], false),
+            mk("DEMO-BD2-A", "Builder Day 2", "Selasa, 15 Des", "2026-12-15", kids1.slice(0, 4), ["Fajar Ramadhan"], true)
+          ],
+          substitute: []
+        });
+        return reply({ ok: false, message: "Mode demo." });
       };
-      const fut = [["Builder Day 1", "BD1", [["Kamis, 17 Des", "2026-12-17"], ["Senin, 21 Des", "2026-12-21"]]],
-                   ["Builder Day 2", "BD2", [["Jumat, 18 Des", "2026-12-18"], ["Selasa, 22 Des", "2026-12-22"]]]];
-      state.allSessions = [];
-      fut.forEach(([materi, code, days]) => days.forEach(([dayDate, iso], i) =>
-        state.allSessions.push({ slotId: `DEMO-${code}-F${i}`, branch: br, dayDate, time: "10:00 - 12:00", materi, iso })));
-      ["tabBtn1", "tabBtn2"].forEach((id) => { $(id).style.display = "none"; });
       $("demoBanner").style.display = "block";
-      showView("viewPortal");
-      switchTab(3);
-      renderAbsenSessions();
     }
-    $("btnDemo").addEventListener("click", enterDemo);
-    if (new URLSearchParams(location.search).get("demo") === "1") enterDemo();
+    const _saveIdentity = saveIdentity;
+    saveIdentity = function (name, email, phone, branch) {
+      if (!state.demo) { _saveIdentity.apply(null, arguments); return; }
+      applyIdentityAcrossForms({ name: name || "Coach Demo", email: email || DEMO_EMAIL, phone: phone || "", branch: branch || "" });
+    };
+    $("formLogin").addEventListener("submit", () => {
+      if ($("loginEmail").value.trim().toLowerCase() === DEMO_EMAIL) activateDemo();
+    }, true);
 </script>
 </body>
 </html>
