@@ -33,6 +33,8 @@ const CONFIG = {
 
   TRAINING_DRIVE_FOLDER_ID: "13ov5X2ZX27CZIgNgRz1_fqSxRySTihLu",
   CLASS_DRIVE_FOLDER_ID: "1USPWMdJh_TldVsLJvHn7u3AgtAzZiQEy",
+  // Folder "absen-student": foto anak, foto robot, foto kode untuk report card
+  STUDENT_DRIVE_FOLDER_ID: "1xmj1uHiI5aIUHo3U95NryXb7wNyjQOZn",
 
   TIMEZONE: "Asia/Jakarta",
   ENABLE_COACH_GATE: true,
@@ -1050,6 +1052,7 @@ function doPost(e) {
     if (action === "submitAvailability") return jsonResponse(handleSubmitAvailability(ss, body));
     if (action === "submitTraining") return jsonResponse(handleSubmitTraining(ss, body));
     if (action === "submitTest") return jsonResponse(handleSubmitTest(ss, body));
+    if (action === "uploadAnakFoto") return jsonResponse(handleUploadAnakFoto(ss, body));
     return jsonResponse(handleSubmitAbsen(ss, body));
   } catch (err) {
     return jsonResponse({ ok: false, message: "Server error: " + (err && err.message ? err.message : String(err)) });
@@ -1709,7 +1712,7 @@ function handleSubmitAbsen(ss, body) {
   }
 
   const susulanNames = susulanBySlot()[slotId] || [];
-  const anakCheck = validateAnakInput(body.anak, (hit.students || []).concat(susulanNames), /day 2$/i.test(materi), sessions.rows, slotId);
+  const anakCheck = validateAnakInput(body.anak, (hit.students || []).concat(susulanNames), /day 2$/i.test(materi), sessions.rows, slotId, String(body.fotoRobot || "").trim());
   if (!anakCheck.ok) return anakCheck;
 
   const tp = hpTimeParts(row[4]);
@@ -1731,7 +1734,8 @@ function handleSubmitAbsen(ss, body) {
   classSheet.getRange(rowIdx, ABSEN_COL_START + 6).setFormula(makePhotoFormula(photoUrl));
 
   const anakSaved = saveAnakRows(ss, {
-    slotId: slotId, branch: row[1], dayDate: row[3], materi: materi, coach: info.name, email: info.email, nowWib: nowWib
+    slotId: slotId, branch: row[1], dayDate: row[3], materi: materi, coach: info.name, email: info.email, nowWib: nowWib,
+    fotoRobot: anakCheck.fotoRobot || ""
   }, anakCheck.items);
 
   return {
@@ -1750,16 +1754,25 @@ const ANAK_SHEET_NAME = "[DEC26]Absen-Anak";
 const ANAK_HEADERS = [
   "Timestamp", "Slot ID", "Cabang", "Tanggal Sesi", "Materi", "Nama Anak", "Kehadiran",
   "Membaca & Mengubah Kode (1-3)", "Merakit & Menguji Robot (1-3)", "Mencari & Memperbaiki Masalah (1-3)", "Kerja Sama & Tantangan (1-3)",
-  "Total (dari 12)", "Level", "Pre-Test (dari 15)", "Post-Test (dari 15)", "Keunikan Anak di Kelas",
-  "Coach", "Email Coach", "Alasan Tidak Hadir", "Susulan ke Slot ID", "Status Susulan"
+  "Total (dari 12)", "Level", "Pre-Test (dari 15)", "Post-Test (dari 15)", "Yang Menonjol (Keunikan)",
+  "Coach", "Email Coach", "Alasan Tidak Hadir", "Susulan ke Slot ID", "Status Susulan",
+  "Nama Panggilan", "Saran di Rumah", "Foto Anak", "Foto Robot", "Foto Kode", "Judul Materi Day 1", "Judul Materi Day 2", "Kenaikan"
 ];
+// Kolom 16 ("Keunikan Anak di Kelas") dipakai sebagai "Yang menonjol" di report card.
+const ANAK_JUDUL_MATERI = {
+  "Builder Day 1": "Code Goal Game & Robot Pendayung",
+  "Builder Day 2": "micro:bit & Robot Sepak Bola",
+  "Engineer Day 1": "Code Basketball Game & Robot Pull-up",
+  "Engineer Day 2": "Robot Pelempar Basket & Ring Penghitung Skor"
+};
+function isDriveUrl(u) { return /^https:\/\/drive\.google\.com\//.test(String(u || "")); }
 
 function reportLevel(total) {
   return total >= 10 ? "Mahir" : total >= 7 ? "Berkembang" : "Mulai Berkembang";
 }
 
 // anak: [{nama, hadir:true|false, skor:[a,b,c,d], keunikan}]. Day 2: anak yang hadir wajib punya 4 skor 1-3.
-function validateAnakInput(anak, students, day2, sessionRows, slotId) {
+function validateAnakInput(anak, students, day2, sessionRows, slotId, fotoRobot) {
   if (!students.length) return { ok: true, items: [] };
   if (!Array.isArray(anak) || !anak.length) return { ok: false, message: "Absen anak belum diisi. Tandai hadir atau tidak hadir untuk tiap anak." };
   const byName = {};
@@ -1772,7 +1785,7 @@ function validateAnakInput(anak, students, day2, sessionRows, slotId) {
     if (!nama) return { ok: false, message: "Nama anak \"" + String(a.nama || "") + "\" tidak ada di daftar sesi ini. Muat ulang halaman." };
     seen[nama] = true;
     const hadir = a.hadir === true;
-    const it = { nama: nama, hadir: hadir, skor: null, keunikan: "", alasan: "", susulan: "" };
+    const it = { nama: nama, hadir: hadir, skor: null, keunikan: "", alasan: "", susulan: "", panggilan: "", saran: "", fotoAnak: "", fotoKode: "" };
     if (!hadir) {
       it.alasan = String(a.alasan || "").replace(/\s+/g, " ").trim().slice(0, 200);
       const target = String(a.susulan || "").trim();
@@ -1791,13 +1804,23 @@ function validateAnakInput(anak, students, day2, sessionRows, slotId) {
         return { ok: false, message: "Nilai report card " + nama + " belum lengkap. Isi 4 keterampilan dengan skor 1 sampai 3." };
       }
       it.skor = sk;
-      it.keunikan = String(a.keunikan || "").replace(/\s+/g, " ").trim().slice(0, 300);
+      it.panggilan = String(a.panggilan || "").replace(/\s+/g, " ").trim().slice(0, 30);
+      it.keunikan = String(a.menonjol || "").replace(/\s+/g, " ").trim().slice(0, 300);
+      it.saran = String(a.saran || "").replace(/\s+/g, " ").trim().slice(0, 200);
+      it.fotoAnak = String(a.fotoAnak || "").trim();
+      it.fotoKode = String(a.fotoKode || "").trim();
+      if (it.panggilan.length < 2) return { ok: false, message: "Nama panggilan " + nama + " belum diisi." };
+      if (it.keunikan.length < 30) return { ok: false, message: "Komentar \"yang menonjol\" untuk " + nama + " minimal 30 karakter, tulis satu kalimat utuh." };
+      if (!isDriveUrl(it.fotoAnak)) return { ok: false, message: "Foto " + nama + " belum diunggah." };
+      if (!isDriveUrl(it.fotoKode)) return { ok: false, message: "Foto kode " + nama + " belum diunggah." };
     }
     items.push(it);
   }
   const missing = students.filter(function (n) { return !seen[n]; });
   if (missing.length) return { ok: false, message: "Anak belum diabsen: " + missing.join(", ") + "." };
-  return { ok: true, items: items };
+  const needRobot = day2 && items.some(function (x) { return x.hadir; });
+  if (needRobot && !isDriveUrl(fotoRobot)) return { ok: false, message: "Foto robot tim belum diunggah." };
+  return { ok: true, items: items, fotoRobot: needRobot ? fotoRobot : "" };
 }
 
 // Nilai pre/post dari tab hasil tes (cocokkan nama + jalur Builder/Engineer; pre dari Day 1, post dari Day 2).
@@ -1822,6 +1845,10 @@ function saveAnakRows(ss, meta, items) {
   if (!items.length) return 0;
   const ext = SpreadsheetApp.openById(CONFIG.SCHEDULE_SPREADSHEET_ID);
   const sh = getOrCreateSupportSheet(ext, ANAK_SHEET_NAME, ANAK_HEADERS);
+  const hdr = sh.getRange(1, 1, 1, ANAK_HEADERS.length);
+  if (hdr.getDisplayValues()[0].join("|") !== ANAK_HEADERS.join("|")) {
+    hdr.setValues([ANAK_HEADERS]).setBackground("#334155").setFontColor("#FFFFFF").setFontWeight("bold");
+  }
   const last = sh.getLastRow();
   const existing = {};
   if (last >= 2) {
@@ -1848,7 +1875,9 @@ function saveAnakRows(ss, meta, items) {
       sk[0], sk[1], sk[2], sk[3], total, it.skor ? reportLevel(total) : "", pp.pre, pp.post, it.keunikan,
       meta.coach, meta.email,
       it.hadir ? "" : it.alasan, it.hadir ? "" : it.susulan,
-      it.hadir ? "" : (it.susulan ? "Dijadwalkan" : "Belum dijadwalkan")
+      it.hadir ? "" : (it.susulan ? "Dijadwalkan" : "Belum dijadwalkan"),
+      it.panggilan, it.saran, it.fotoAnak, it.skor ? meta.fotoRobot : "", it.fotoKode,
+      judulMateriHari(meta.materi, 1), judulMateriHari(meta.materi, 2), kenaikanTeks(pp.pre, pp.post)
     ];
     const at = existing[meta.slotId + "|" + it.nama.toLowerCase()];
     const r = at || (sh.getLastRow() + 1);
@@ -1870,4 +1899,36 @@ function susulanBySlot() {
     (map[r[19]] = map[r[19]] || []).push(r[5]);
   });
   return map;
+}
+
+
+function judulMateriHari(materi, day) {
+  const track = /engineer/i.test(materi) ? "Engineer" : "Builder";
+  return ANAK_JUDUL_MATERI[track + " Day " + day] || "";
+}
+
+function kenaikanTeks(pre, post) {
+  if (pre === "" || post === "" || isNaN(pre) || isNaN(post)) return "";
+  const d = Number(post) - Number(pre);
+  return d > 0 ? "Naik " + d + " poin" : d === 0 ? "Tetap" : "Perlu diulang di kelas berikutnya";
+}
+
+// Unggah satu foto (anak, kode, atau robot) ke folder absen-student, dikirim terpisah supaya paket absen tidak besar.
+function handleUploadAnakFoto(ss, body) {
+  const jenis = String(body.jenis || "").trim();
+  if (["anak", "kode", "robot"].indexOf(jenis) === -1) return { ok: false, message: "Jenis foto tidak dikenali." };
+  if (!body.photo || !body.photo.base64) return { ok: false, message: "Foto kosong." };
+  if (String(body.photo.base64).length > 14 * 1024 * 1024) return { ok: false, message: "Foto terlalu besar." };
+  const email = String(body.emailCoach || "").trim().toLowerCase();
+  const info = buildCoachIndex(prepareCoachDataSheet(ss)).byEmail[email];
+  if (!info) return { ok: false, message: "Email kamu belum terdaftar sebagai coach." };
+  const slotId = String(body.slotId || "").trim();
+  let hit = null;
+  readSessionRows().rows.forEach(function (x) { if (!hit && String(x.v[0] || "").trim() === slotId) hit = x; });
+  if (!hit) return { ok: false, message: "Sesi tidak ditemukan." };
+  const nama = jenis === "robot" ? "tim" : String(body.nama || "").trim();
+  if (!nama) return { ok: false, message: "Nama anak kosong." };
+  const url = savePhotoToDrive(CONFIG.STUDENT_DRIVE_FOLDER_ID, body.photo,
+    [todayWibIso(), getBranchShortCode(hit.v[1]), slotId, nama, "foto-" + jenis, Utilities.formatDate(new Date(), CONFIG.TIMEZONE, "HHmmss")]);
+  return { ok: true, photoUrl: url };
 }
