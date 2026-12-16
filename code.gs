@@ -35,6 +35,8 @@ const CONFIG = {
   CLASS_DRIVE_FOLDER_ID: "1USPWMdJh_TldVsLJvHn7u3AgtAzZiQEy",
   // Folder "absen-student": foto anak, foto robot, foto kode untuk report card
   STUDENT_DRIVE_FOLDER_ID: "1xmj1uHiI5aIUHo3U95NryXb7wNyjQOZn",
+  // Template report card (Google Slides). File asli tidak diubah, setiap anak dibuatkan salinan.
+  REPORT_TEMPLATE_ID: "1adrelml1BKiWsH2NrOY_oanBaVlpS_qvsz4o6F0Yhks",
 
   TIMEZONE: "Asia/Jakarta",
   ENABLE_COACH_GATE: true,
@@ -974,6 +976,18 @@ function doGet(e) {
       return jsonResponse(handleTestQuestions(String((e.parameter && e.parameter.materi) || "").trim(), String((e.parameter && e.parameter.tes) || "").trim()));
     }
 
+    // Coba ulang report card yang GAGAL: kosongkan selnya lalu proses lagi
+    if (action === "buildReportCards") {
+      const ext = SpreadsheetApp.openById(CONFIG.SCHEDULE_SPREADSHEET_ID);
+      const sh = ext.getSheetByName(ANAK_SHEET_NAME);
+      if (sh && sh.getLastRow() >= 2) {
+        const c = sh.getRange(2, RC_COL_LINK, sh.getLastRow() - 1, 1);
+        c.setValues(c.getValues().map(function (v) { return [String(v[0]).indexOf("GAGAL") === 0 ? "" : v[0]]; }));
+      }
+      scheduleReportCards(5000);
+      return jsonResponse({ ok: true, message: "Report card dijadwalkan, cek kolom Report Card di tab Absen-Anak." });
+    }
+
     if (action === "myClasses") {
       const mail = String((e.parameter && e.parameter.email) || "").trim().toLowerCase();
       return jsonResponse(listClassesForCoach(ss, mail));
@@ -1738,6 +1752,8 @@ function handleSubmitAbsen(ss, body) {
     fotoRobot: anakCheck.fotoRobot || "", fotoRobotSlide: anakCheck.fotoRobotSlide || ""
   }, anakCheck.items);
 
+  if (anakSaved && /day 2$/i.test(materi)) scheduleReportCards(30000);
+
   return {
     ok: true,
     message: "Absen kelas tersimpan.",
@@ -1757,7 +1773,7 @@ const ANAK_HEADERS = [
   "Total (dari 12)", "Level", "Pre-Test (dari 15)", "Post-Test (dari 15)", "Yang Menonjol (Keunikan)",
   "Coach", "Email Coach", "Alasan Tidak Hadir", "Susulan ke Slot ID", "Status Susulan",
   "Nama Panggilan", "Saran di Rumah", "Foto Anak", "Foto Robot", "Foto Kode", "Judul Materi Day 1", "Judul Materi Day 2", "Kenaikan",
-  "Foto Anak (Slide)", "Foto Robot (Slide)", "Foto Kode (Slide)"
+  "Foto Anak (Slide)", "Foto Robot (Slide)", "Foto Kode (Slide)", "Report Card"
 ];
 // Kolom 16 ("Keunikan Anak di Kelas") dipakai sebagai "Yang menonjol" di report card.
 const ANAK_JUDUL_MATERI = {
@@ -1936,4 +1952,149 @@ function handleUploadAnakFoto(ss, body) {
   const url = savePhotoToDrive(CONFIG.STUDENT_DRIVE_FOLDER_ID, body.photo,
     [todayWibIso(), getBranchShortCode(hit.v[1]), slotId, nama, "foto-" + jenis, Utilities.formatDate(new Date(), CONFIG.TIMEZONE, "HHmmss")]);
   return { ok: true, photoUrl: url };
+}
+
+
+// ===== Report card otomatis (Google Slides dari template) =====
+const RC_KEEP_SLIDES = ["h1d65c17325fe6e8a_2_17", "h1d65c17325fe6e8a_2_53", "h1d65c17325fe6e8a_2_126"];
+const RC_COVER_REMOVE = ["h1d65c17325fe6e8a_2_25", "h1d65c17325fe6e8a_2_26"]; // foto stok dua orang di cover
+const RC_COVER_PHOTO = { left: 311, top: 590, width: 259, height: 191 };       // rasio 239:176 sama dengan foto slide
+const RC_SCORE_SHAPES = ["h1d65c17325fe6e8a_2_74", "h1d65c17325fe6e8a_2_77", "h1d65c17325fe6e8a_2_80", "h1d65c17325fe6e8a_2_83"];
+const RC_COL_LINK = 33; // kolom "Report Card" di tab Absen-Anak (1-based)
+
+function scheduleReportCards(ms) {
+  try {
+    ScriptApp.getProjectTriggers().forEach(function (t) {
+      if (t.getHandlerFunction() === "buildPendingReportCards") ScriptApp.deleteTrigger(t);
+    });
+    ScriptApp.newTrigger("buildPendingReportCards").timeBased().after(ms || 30000).create();
+  } catch (e) {
+    Logger.log("scheduleReportCards gagal: " + e);
+  }
+}
+
+function driveIdFromUrl(u) {
+  const m = String(u || "").match(/\/d\/([\w-]+)/) || String(u || "").match(/[?&]id=([\w-]+)/);
+  return m ? m[1] : "";
+}
+
+function rcFindShape(slide, text) {
+  const els = slide.getShapes();
+  for (let i = 0; i < els.length; i++) {
+    if (els[i].getText && els[i].getText().asString().indexOf(text) !== -1) return els[i];
+  }
+  return null;
+}
+
+function rcPutImage(slide, shape, url) {
+  const id = driveIdFromUrl(url);
+  if (!id || !shape) return false;
+  const blob = DriveApp.getFileById(id).getBlob();
+  const box = { l: shape.getLeft(), t: shape.getTop(), w: shape.getWidth(), h: shape.getHeight() };
+  shape.remove();
+  slide.insertImage(blob, box.l, box.t, box.w, box.h);
+  return true;
+}
+
+function rcOutputFolder() {
+  const root = DriveApp.getFolderById(CONFIG.STUDENT_DRIVE_FOLDER_ID);
+  const it = root.getFoldersByName("report-card");
+  return it.hasNext() ? it.next() : root.createFolder("report-card");
+}
+
+// r = baris Absen-Anak (array 0-based sesuai ANAK_HEADERS)
+function buildReportCard(r) {
+  const nama = String(r[21] || String(r[5]).split(" ")[0]);
+  const track = /engineer/i.test(r[4]) ? "Engineer" : "Builder";
+  const total = Number(r[11]);
+  const saran = String(r[22] || "").trim();
+  let menonjol = String(r[15] || "").trim();
+  if (!/[.!?]$/.test(menonjol)) menonjol += ".";
+  const kenaikan = String(r[28] || "") || "-";
+  const file = DriveApp.getFileById(CONFIG.REPORT_TEMPLATE_ID)
+    .makeCopy("Report Card - " + nama + " - " + r[2] + " - " + track + " - " + r[1], rcOutputFolder());
+  const pres = SlidesApp.openById(file.getId());
+
+  pres.getSlides().forEach(function (sl) {
+    if (RC_KEEP_SLIDES.indexOf(sl.getObjectId()) === -1) sl.remove();
+  });
+  const slides = pres.getSlides();
+  const cover = slides[0], skor = slides[1], karya = slides[2];
+
+  // Foto anak di cover: ganti foto stok dua orang
+  cover.getPageElements().forEach(function (el) {
+    if (RC_COVER_REMOVE.indexOf(el.getObjectId()) !== -1) el.remove();
+  });
+  const cid = driveIdFromUrl(r[29]);
+  if (cid) {
+    cover.insertImage(DriveApp.getFileById(cid).getBlob(), RC_COVER_PHOTO.left, RC_COVER_PHOTO.top, RC_COVER_PHOTO.width, RC_COVER_PHOTO.height);
+  }
+
+  // Skor per keterampilan (4 kotak "<<1–3>>" dibedakan lewat objectId)
+  skor.getShapes().forEach(function (sh) {
+    const k = RC_SCORE_SHAPES.indexOf(sh.getObjectId());
+    if (k !== -1) sh.getText().replaceAllText("<<1–3>>", String(r[7 + k]));
+  });
+
+  // Slot foto di halaman Karya: kiri robot, kanan kode
+  rcPutImage(karya, rcFindShape(karya, "<<foto anak>>"), r[30]);
+  rcPutImage(karya, rcFindShape(karya, "<<kode robot>>"), r[31]);
+
+  const pairs = [
+    // evaluasi coach, bahasa untuk orang tua (kalimat panjang dulu)
+    ["<<Nama Panggilan Anak>> menampilkan hal unik di kelas seperti <<Keunikan Anak di kelas>>. Terima kasih <<Nama Panggilan Anak>>, sampai jumpa di kelas selanjutnya.",
+      "Yang paling menonjol dari " + nama + ": " + menonjol + (saran ? " Saran untuk di rumah: " + saran.replace(/\.?$/, ".") : "") + " Terima kasih sudah mempercayakan " + nama + " belajar bersama kami, sampai jumpa di kelas selanjutnya."],
+    ["Dear <<Nama Panggilan Anak>>,", "Kepada orang tua " + nama + ","],
+    ["Skor Kamu", "Perkembangan " + nama],
+    ["Robot Rakitanmu", "Robot Rakitan " + nama],
+    ["Yeay! ini robot yang kamu rakit dan uji di kelas.", "Robot yang dirakit " + nama + " bersama timnya dan diuji di kelas."],
+    ["Kode di Robotmu", "Kode di Robot " + nama],
+    ["Ini dia kode yang kamu ubah dan jalankan di robotmu!", "Kode yang diubah dan dijalankan " + nama + " di robotnya."],
+    ["+<<Selisih>>", kenaikan],
+    ["<<Nilai Pre-Test>>", r[13] === "" ? "-" : String(r[13])],
+    ["<<Nilai Post-Test>>", r[14] === "" ? "-" : String(r[14])],
+    ["<<Nilai Perkembangan>>", String(r[12])],
+    ["<<Total>>", String(total)],
+    ["<<Builder / Engineer>>", track],
+    ["<<Materi Day 1>>", String(r[26])],
+    ["<<Materi Day 2>>", String(r[27])],
+    ["<<Nama Coach>>", String(r[16])],
+    ["<<Nama Panggilan Anak>>", nama]
+  ];
+  pairs.forEach(function (p) { pres.replaceAllText(p[0], p[1]); });
+  pres.saveAndClose();
+  return file.getUrl();
+}
+
+// Membuat report card untuk semua baris Day 2 yang hadir dan belum punya link. Dipanggil trigger setelah absen.
+function buildPendingReportCards() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === "buildPendingReportCards") ScriptApp.deleteTrigger(t);
+  });
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) { scheduleReportCards(60000); return { ok: false, message: "Sedang diproses." }; }
+  try {
+    const ext = SpreadsheetApp.openById(CONFIG.SCHEDULE_SPREADSHEET_ID);
+    const sh = ext.getSheetByName(ANAK_SHEET_NAME);
+    if (!sh || sh.getLastRow() < 2) return { ok: true, built: 0 };
+    const vals = sh.getRange(2, 1, sh.getLastRow() - 1, ANAK_HEADERS.length).getDisplayValues();
+    let built = 0, left = 0;
+    const start = Date.now();
+    for (let i = 0; i < vals.length; i++) {
+      const r = vals[i];
+      const ready = r[6] === "Hadir" && /day 2$/i.test(r[4]) && r[11] !== "" && r[29] && r[30] && r[31];
+      if (!ready || String(r[32] || "") !== "") continue;
+      if (Date.now() - start > 240000) { left++; continue; }
+      try {
+        sh.getRange(i + 2, RC_COL_LINK).setValue(buildReportCard(r));
+        built++;
+      } catch (e) {
+        sh.getRange(i + 2, RC_COL_LINK).setValue("GAGAL: " + String(e.message || e).slice(0, 120));
+      }
+    }
+    if (left) scheduleReportCards(30000);
+    return { ok: true, built: built, left: left };
+  } finally {
+    lock.releaseLock();
+  }
 }
