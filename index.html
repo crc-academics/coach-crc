@@ -393,6 +393,7 @@
     .kid-grade .grade-row { display: grid; grid-template-columns: 1fr 230px; gap: 8px; align-items: center; margin-bottom: 8px; font-size: 0.88rem; color: var(--ink-2); }
     .kid-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .kid-up { display: block; font-size: 0.8rem; margin-top: 4px; color: var(--ink-3); }
+    .kid-prev { display: block; width: 120px; height: auto; margin-bottom: 4px; }
     .kid-up.ok { color: #14683B; font-weight: 700; }
     .kid-up.bad { color: #9B2C20; font-weight: 700; }
     textarea.control { resize: vertical; min-height: 64px; }
@@ -2132,6 +2133,39 @@
         img.src = url;
       });
     }
+    // Versi untuk slide report card: crop tengah ke rasio slot 239:176 dan sudut membulat (PNG transparan)
+    function slideRounded(file) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          const W = 956, H = 704, R = Math.round(Math.min(W, H) * 0.16667);
+          const k = Math.max(W / img.width, H / img.height);
+          const sw = W / k, sh = H / k;
+          const c = document.createElement("canvas");
+          c.width = W; c.height = H;
+          const g = c.getContext("2d");
+          g.beginPath();
+          g.moveTo(R, 0); g.arcTo(W, 0, W, H, R); g.arcTo(W, H, 0, H, R); g.arcTo(0, H, 0, 0, R); g.arcTo(0, 0, W, 0, R);
+          g.closePath(); g.clip();
+          g.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, W, H);
+          URL.revokeObjectURL(url);
+          const data = c.toDataURL("image/png");
+          resolve({ name: file.name.replace(/\.[^.]+$/, "") + "-slide.png", mimeType: "image/png", base64: data.split(",")[1], preview: data });
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("File bukan gambar.")); };
+        img.src = url;
+      });
+    }
+    async function postFoto(it, st, jenis, nama, photo) {
+      const res = await fetch(GAS_WEB_APP_URL, {
+        method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "uploadAnakFoto", slotId: it.slotId, emailCoach: st.email, nama, jenis, photo })
+      });
+      const data = await res.json();
+      if (!data || !data.ok) throw new Error((data && data.message) || "Gagal mengunggah.");
+      return data.photoUrl;
+    }
     state.pendingUploads = 0;
     async function uploadKidPhoto(input) {
       const it = currentAbsItem();
@@ -2143,18 +2177,18 @@
       if (!file || !it || !st) return;
       const nama = jenis === "robot" ? "tim" : it.roster[Number(card.dataset.kid)];
       note.className = "kid-up"; note.textContent = "Mengompres dan mengunggah...";
-      delete input.dataset.url;
+      delete input.dataset.url; delete input.dataset.slideurl;
       state.pendingUploads++;
       try {
-        const photo = await compressImage(file, 1400, 0.82);
-        const res = await fetch(GAS_WEB_APP_URL, {
-          method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({ action: "uploadAnakFoto", slotId: it.slotId, emailCoach: st.email, nama, jenis, photo })
-        });
-        const data = await res.json();
-        if (!data || !data.ok) throw new Error((data && data.message) || "Gagal mengunggah.");
-        input.dataset.url = data.photoUrl;
-        note.className = "kid-up ok"; note.textContent = "Terunggah: " + file.name;
+        const [orig, slide] = await Promise.all([compressImage(file, 1400, 0.82), slideRounded(file)]);
+        note.innerHTML = `<img class="kid-prev" src="${slide.preview}" alt="Pratinjau potongan untuk report card"> Mengunggah...`;
+        const [u1, u2] = await Promise.all([
+          postFoto(it, st, jenis, nama, orig),
+          postFoto(it, st, jenis + "-slide", nama, { name: slide.name, mimeType: slide.mimeType, base64: slide.base64 })
+        ]);
+        input.dataset.url = u1; input.dataset.slideurl = u2;
+        note.className = "kid-up ok";
+        note.innerHTML = `<img class="kid-prev" src="${slide.preview}" alt="Pratinjau potongan untuk report card"> Terunggah. Beginilah potongan di report card.`;
       } catch (err) {
         note.className = "kid-up bad"; note.textContent = "Gagal: " + err.message + " Pilih foto lagi.";
       } finally { state.pendingUploads--; }
@@ -2196,6 +2230,8 @@
           o.saran = card.querySelector(".kid-tip").value.trim();
           o.fotoAnak = card.querySelector('.kid-file[data-jenis="anak"]').dataset.url || "";
           o.fotoKode = card.querySelector('.kid-file[data-jenis="kode"]').dataset.url || "";
+          o.fotoAnakSlide = card.querySelector('.kid-file[data-jenis="anak"]').dataset.slideurl || "";
+          o.fotoKodeSlide = card.querySelector('.kid-file[data-jenis="kode"]').dataset.slideurl || "";
           if (!error && !o.panggilan) error = `Nama panggilan ${nama} belum diisi.`;
           if (!error && o.menonjol.length < 30) error = `Komentar "yang menonjol" untuk ${nama} minimal 30 karakter, tulis satu kalimat utuh.`;
           if (!error && !o.fotoAnak) error = `Foto ${nama} belum diunggah.`;
@@ -2204,9 +2240,10 @@
         items.push(o);
       });
       const robot = it.day2 && $("robotCard") ? ($("robotCard").querySelector(".kid-file").dataset.url || "") : "";
+      const robotSlide = it.day2 && $("robotCard") ? ($("robotCard").querySelector(".kid-file").dataset.slideurl || "") : "";
       if (!error && it.day2 && items.some((x) => x.hadir) && !robot) error = "Foto robot tim belum diunggah.";
       if (!error && state.pendingUploads > 0) error = "Masih ada foto yang diunggah. Tunggu sebentar lalu kirim lagi.";
-      return { items, error, robot };
+      return { items, error, robot, robotSlide };
     }
 
     function resetAbsenSession() {
@@ -2256,6 +2293,7 @@
             catatan: $("absNote").value.trim(),
             anak: kids.items,
             fotoRobot: kids.robot,
+            fotoRobotSlide: kids.robotSlide,
             photo: { fileName: state.classPhoto.name, mimeType: state.classPhoto.mimeType, base64: state.classPhoto.base64 }
           })
         });

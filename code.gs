@@ -1712,7 +1712,7 @@ function handleSubmitAbsen(ss, body) {
   }
 
   const susulanNames = susulanBySlot()[slotId] || [];
-  const anakCheck = validateAnakInput(body.anak, (hit.students || []).concat(susulanNames), /day 2$/i.test(materi), sessions.rows, slotId, String(body.fotoRobot || "").trim());
+  const anakCheck = validateAnakInput(body.anak, (hit.students || []).concat(susulanNames), /day 2$/i.test(materi), sessions.rows, slotId, String(body.fotoRobot || "").trim(), String(body.fotoRobotSlide || "").trim());
   if (!anakCheck.ok) return anakCheck;
 
   const tp = hpTimeParts(row[4]);
@@ -1735,7 +1735,7 @@ function handleSubmitAbsen(ss, body) {
 
   const anakSaved = saveAnakRows(ss, {
     slotId: slotId, branch: row[1], dayDate: row[3], materi: materi, coach: info.name, email: info.email, nowWib: nowWib,
-    fotoRobot: anakCheck.fotoRobot || ""
+    fotoRobot: anakCheck.fotoRobot || "", fotoRobotSlide: anakCheck.fotoRobotSlide || ""
   }, anakCheck.items);
 
   return {
@@ -1756,7 +1756,8 @@ const ANAK_HEADERS = [
   "Membaca & Mengubah Kode (1-3)", "Merakit & Menguji Robot (1-3)", "Mencari & Memperbaiki Masalah (1-3)", "Kerja Sama & Tantangan (1-3)",
   "Total (dari 12)", "Level", "Pre-Test (dari 15)", "Post-Test (dari 15)", "Yang Menonjol (Keunikan)",
   "Coach", "Email Coach", "Alasan Tidak Hadir", "Susulan ke Slot ID", "Status Susulan",
-  "Nama Panggilan", "Saran di Rumah", "Foto Anak", "Foto Robot", "Foto Kode", "Judul Materi Day 1", "Judul Materi Day 2", "Kenaikan"
+  "Nama Panggilan", "Saran di Rumah", "Foto Anak", "Foto Robot", "Foto Kode", "Judul Materi Day 1", "Judul Materi Day 2", "Kenaikan",
+  "Foto Anak (Slide)", "Foto Robot (Slide)", "Foto Kode (Slide)"
 ];
 // Kolom 16 ("Keunikan Anak di Kelas") dipakai sebagai "Yang menonjol" di report card.
 const ANAK_JUDUL_MATERI = {
@@ -1772,7 +1773,7 @@ function reportLevel(total) {
 }
 
 // anak: [{nama, hadir:true|false, skor:[a,b,c,d], keunikan}]. Day 2: anak yang hadir wajib punya 4 skor 1-3.
-function validateAnakInput(anak, students, day2, sessionRows, slotId, fotoRobot) {
+function validateAnakInput(anak, students, day2, sessionRows, slotId, fotoRobot, fotoRobotSlide) {
   if (!students.length) return { ok: true, items: [] };
   if (!Array.isArray(anak) || !anak.length) return { ok: false, message: "Absen anak belum diisi. Tandai hadir atau tidak hadir untuk tiap anak." };
   const byName = {};
@@ -1785,7 +1786,7 @@ function validateAnakInput(anak, students, day2, sessionRows, slotId, fotoRobot)
     if (!nama) return { ok: false, message: "Nama anak \"" + String(a.nama || "") + "\" tidak ada di daftar sesi ini. Muat ulang halaman." };
     seen[nama] = true;
     const hadir = a.hadir === true;
-    const it = { nama: nama, hadir: hadir, skor: null, keunikan: "", alasan: "", susulan: "", panggilan: "", saran: "", fotoAnak: "", fotoKode: "" };
+    const it = { nama: nama, hadir: hadir, skor: null, keunikan: "", alasan: "", susulan: "", panggilan: "", saran: "", fotoAnak: "", fotoKode: "", fotoAnakSlide: "", fotoKodeSlide: "" };
     if (!hadir) {
       it.alasan = String(a.alasan || "").replace(/\s+/g, " ").trim().slice(0, 200);
       const target = String(a.susulan || "").trim();
@@ -1813,14 +1814,17 @@ function validateAnakInput(anak, students, day2, sessionRows, slotId, fotoRobot)
       if (it.keunikan.length < 30) return { ok: false, message: "Komentar \"yang menonjol\" untuk " + nama + " minimal 30 karakter, tulis satu kalimat utuh." };
       if (!isDriveUrl(it.fotoAnak)) return { ok: false, message: "Foto " + nama + " belum diunggah." };
       if (!isDriveUrl(it.fotoKode)) return { ok: false, message: "Foto kode " + nama + " belum diunggah." };
+      it.fotoAnakSlide = String(a.fotoAnakSlide || "").trim();
+      it.fotoKodeSlide = String(a.fotoKodeSlide || "").trim();
+      if (!isDriveUrl(it.fotoAnakSlide) || !isDriveUrl(it.fotoKodeSlide)) return { ok: false, message: "Foto " + nama + " belum selesai diproses. Pilih ulang fotonya." };
     }
     items.push(it);
   }
   const missing = students.filter(function (n) { return !seen[n]; });
   if (missing.length) return { ok: false, message: "Anak belum diabsen: " + missing.join(", ") + "." };
   const needRobot = day2 && items.some(function (x) { return x.hadir; });
-  if (needRobot && !isDriveUrl(fotoRobot)) return { ok: false, message: "Foto robot tim belum diunggah." };
-  return { ok: true, items: items, fotoRobot: needRobot ? fotoRobot : "" };
+  if (needRobot && (!isDriveUrl(fotoRobot) || !isDriveUrl(fotoRobotSlide))) return { ok: false, message: "Foto robot tim belum diunggah." };
+  return { ok: true, items: items, fotoRobot: needRobot ? fotoRobot : "", fotoRobotSlide: needRobot ? fotoRobotSlide : "" };
 }
 
 // Nilai pre/post dari tab hasil tes (cocokkan nama + jalur Builder/Engineer; pre dari Day 1, post dari Day 2).
@@ -1877,7 +1881,8 @@ function saveAnakRows(ss, meta, items) {
       it.hadir ? "" : it.alasan, it.hadir ? "" : it.susulan,
       it.hadir ? "" : (it.susulan ? "Dijadwalkan" : "Belum dijadwalkan"),
       it.panggilan, it.saran, it.fotoAnak, it.skor ? meta.fotoRobot : "", it.fotoKode,
-      judulMateriHari(meta.materi, 1), judulMateriHari(meta.materi, 2), kenaikanTeks(pp.pre, pp.post)
+      judulMateriHari(meta.materi, 1), judulMateriHari(meta.materi, 2), kenaikanTeks(pp.pre, pp.post),
+      it.fotoAnakSlide, it.skor ? meta.fotoRobotSlide : "", it.fotoKodeSlide
     ];
     const at = existing[meta.slotId + "|" + it.nama.toLowerCase()];
     const r = at || (sh.getLastRow() + 1);
@@ -1916,7 +1921,7 @@ function kenaikanTeks(pre, post) {
 // Unggah satu foto (anak, kode, atau robot) ke folder absen-student, dikirim terpisah supaya paket absen tidak besar.
 function handleUploadAnakFoto(ss, body) {
   const jenis = String(body.jenis || "").trim();
-  if (["anak", "kode", "robot"].indexOf(jenis) === -1) return { ok: false, message: "Jenis foto tidak dikenali." };
+  if (["anak", "kode", "robot", "anak-slide", "kode-slide", "robot-slide"].indexOf(jenis) === -1) return { ok: false, message: "Jenis foto tidak dikenali." };
   if (!body.photo || !body.photo.base64) return { ok: false, message: "Foto kosong." };
   if (String(body.photo.base64).length > 14 * 1024 * 1024) return { ok: false, message: "Foto terlalu besar." };
   const email = String(body.emailCoach || "").trim().toLowerCase();
@@ -1926,7 +1931,7 @@ function handleUploadAnakFoto(ss, body) {
   let hit = null;
   readSessionRows().rows.forEach(function (x) { if (!hit && String(x.v[0] || "").trim() === slotId) hit = x; });
   if (!hit) return { ok: false, message: "Sesi tidak ditemukan." };
-  const nama = jenis === "robot" ? "tim" : String(body.nama || "").trim();
+  const nama = jenis.indexOf("robot") === 0 ? "tim" : String(body.nama || "").trim();
   if (!nama) return { ok: false, message: "Nama anak kosong." };
   const url = savePhotoToDrive(CONFIG.STUDENT_DRIVE_FOLDER_ID, body.photo,
     [todayWibIso(), getBranchShortCode(hit.v[1]), slotId, nama, "foto-" + jenis, Utilities.formatDate(new Date(), CONFIG.TIMEZONE, "HHmmss")]);
