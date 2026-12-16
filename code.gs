@@ -977,6 +977,7 @@ function doGet(e) {
     }
 
     // Coba ulang report card yang GAGAL: kosongkan selnya lalu proses lagi
+    if (action === "reportCardSample") return jsonResponse({ ok: true, url: reportCardSample() });
     if (action === "buildReportCards") {
       const ext = SpreadsheetApp.openById(CONFIG.SCHEDULE_SPREADSHEET_ID);
       const sh = ext.getSheetByName(ANAK_SHEET_NAME);
@@ -1986,10 +1987,10 @@ function rcFindShape(slide, text) {
   return null;
 }
 
-function rcPutImage(slide, shape, url) {
+function rcPutImage(slide, shape, url, sampleBlob) {
   const id = driveIdFromUrl(url);
-  if (!id || !shape) return false;
-  const blob = DriveApp.getFileById(id).getBlob();
+  if ((!id && !sampleBlob) || !shape) return false;
+  const blob = sampleBlob || DriveApp.getFileById(id).getBlob();
   const box = { l: shape.getLeft(), t: shape.getTop(), w: shape.getWidth(), h: shape.getHeight() };
   shape.remove();
   slide.insertImage(blob, box.l, box.t, box.w, box.h);
@@ -2003,7 +2004,7 @@ function rcOutputFolder() {
 }
 
 // r = baris Absen-Anak (array 0-based sesuai ANAK_HEADERS)
-function buildReportCard(r) {
+function buildReportCard(r, sampleBlob) {
   const nama = String(r[21] || String(r[5]).split(" ")[0]);
   const track = /engineer/i.test(r[4]) ? "Engineer" : "Builder";
   const total = Number(r[11]);
@@ -2026,8 +2027,8 @@ function buildReportCard(r) {
     if (RC_COVER_REMOVE.indexOf(el.getObjectId()) !== -1) el.remove();
   });
   const cid = driveIdFromUrl(r[29]);
-  if (cid) {
-    cover.insertImage(DriveApp.getFileById(cid).getBlob(), RC_COVER_PHOTO.left, RC_COVER_PHOTO.top, RC_COVER_PHOTO.width, RC_COVER_PHOTO.height);
+  if (cid || sampleBlob) {
+    cover.insertImage(sampleBlob || DriveApp.getFileById(cid).getBlob(), RC_COVER_PHOTO.left, RC_COVER_PHOTO.top, RC_COVER_PHOTO.width, RC_COVER_PHOTO.height);
   }
 
   // Skor per keterampilan (4 kotak "<<1–3>>" dibedakan lewat objectId)
@@ -2037,8 +2038,8 @@ function buildReportCard(r) {
   });
 
   // Slot foto di halaman Karya: kiri robot, kanan kode
-  rcPutImage(karya, rcFindShape(karya, "<<foto anak>>"), r[30]);
-  rcPutImage(karya, rcFindShape(karya, "<<kode robot>>"), r[31]);
+  rcPutImage(karya, rcFindShape(karya, "<<foto anak>>"), r[30], sampleBlob);
+  rcPutImage(karya, rcFindShape(karya, "<<kode robot>>"), r[31], sampleBlob);
 
   const pairs = [
     // evaluasi coach, bahasa untuk orang tua (kalimat panjang dulu)
@@ -2097,4 +2098,17 @@ function buildPendingReportCards() {
   } finally {
     lock.releaseLock();
   }
+}
+
+
+// Uji generator dengan data contoh (gambar contoh dari chart) tanpa menyentuh sheet. Hasil: link salinan "[CONTOH]".
+function reportCardSample() {
+  const blob = Charts.newColumnChart().setDimensions(478, 352)
+    .setDataTable(Charts.newDataTable().addColumn(Charts.ColumnType.STRING, "x").addColumn(Charts.ColumnType.NUMBER, "y")
+      .addRow(["A", 3]).addRow(["B", 5]).addRow(["C", 2]).build()).build().getAs("image/png");
+  const r = ["", "HP-CONTOH", "Bogor - Air Mancur Plus", "Selasa, 15 Des", "Builder Day 2", "Ananda Putri Wulandari", "Hadir",
+    3, 2, 3, 2, 10, "Mahir", 9, 13, "Cepat menemukan kenapa robot menabrak, lalu memperbaikinya sendiri tanpa dibantu.", "Coach Demo", "",
+    "", "", "", "Ananda", "Coba ubah angka kecepatan di rumah dan lihat bedanya.", "", "", "",
+    "Code Goal Game & Robot Pendayung", "micro:bit & Robot Sepak Bola", "Naik 4 poin", "", "", "", ""];
+  return buildReportCard(r, blob);
 }
