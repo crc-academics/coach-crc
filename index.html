@@ -401,6 +401,28 @@
     .kid-total { font-size: 0.88rem; font-weight: 700; color: var(--ink); margin: 6px 0 10px; }
     .kid-legend { font-size: 0.8rem; color: var(--ink-3); margin-bottom: 8px; }
     @media (max-width: 520px) { .kid-grade .grade-row { grid-template-columns: 1fr; } }
+    .kid-progress { position: sticky; top: 0; z-index: 5; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 0.88rem; font-weight: 700; color: var(--ink); }
+    .kid-progress .bar { flex: 1 1 120px; height: 8px; border-radius: 99px; background: #E8EEF6; overflow: hidden; }
+    .kid-progress .bar i { display: block; height: 100%; width: 0; background: #14683B; transition: width .2s; }
+    .kid-progress button { margin-left: auto; }
+    .kid-badge { font-size: 0.78rem; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: #FFF1B8; color: #7A5B00; }
+    .kid-badge.ok { background: #E8F5EE; color: #14683B; }
+    .kid-card.is-done { border-color: #14683B; }
+    .grade-row { display: grid; grid-template-columns: 1fr; gap: 6px; margin-bottom: 12px; }
+    .grade-row .g-name { font-weight: 700; color: var(--ink); font-size: 0.9rem; }
+    .grade-row .g-name small { display: block; font-weight: 400; color: var(--ink-3); font-size: 0.8rem; margin-top: 2px; }
+    .score-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .score-seg label { margin: 0; position: relative; }
+    .score-seg input { position: absolute; opacity: 0; pointer-events: none; }
+    .score-seg span { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-height: 52px; padding: 6px 4px; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: pointer; font-size: 0.74rem; line-height: 1.25; color: var(--ink-2); }
+    .score-seg span b { font-size: 1.15rem; color: var(--navy-ink); }
+    .score-seg input:checked + span { background: var(--navy); border-color: var(--navy); color: #fff; }
+    .score-seg input:checked + span b { color: #fff; }
+    .score-seg input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+    .uniq-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 0.8rem; color: var(--ink-3); margin-top: 4px; }
+    .uniq-meta .over { color: #9B2C20; font-weight: 700; }
+    .uniq-prev { margin-top: 8px; padding: 10px 12px; border-radius: 8px; background: #F1F6FC; font-size: 0.86rem; color: var(--ink-2); }
+    .uniq-prev strong { display: block; font-size: 0.74rem; letter-spacing: .04em; text-transform: uppercase; color: var(--navy-ink); margin-bottom: 4px; }
     .section-label {
       display: flex;
       align-items: center;
@@ -2053,17 +2075,22 @@
 
     /* ---- Absen anak + report card Day 2 ---- */
     const SKILLS = [
-      "Membaca dan mengubah kode (Individu)",
-      "Merakit dan menguji robot (Tim)",
-      "Mencari dan memperbaiki masalah (Individu)",
-      "Kerja sama dan tantangan (Tim)"
+      { n: "Coding dan berpikir logis (Individu)", d: "Menyusun blok kode untuk membuat game dan menggerakkan robot." },
+      { n: "Merakit robot dengan teliti (Tim)", d: "Membaca gambar petunjuk dan merakit robot sesuai peran." },
+      { n: "Memecahkan masalah dan tekun (Individu)", d: "Mencari penyebab robot belum jalan, lalu mencoba lagi." },
+      { n: "Kerja sama dan komunikasi (Tim)", d: "Berbagi tugas, saling mendengarkan, menyelesaikan tantangan." }
     ];
-    const SKILL_OPTS = [
-      ["", "Pilih skor"],
-      ["1", "1 · masih dibantu coach"],
-      ["2", "2 · sedikit petunjuk"],
-      ["3", "3 · bisa sendiri, bantu teman"]
+    const SCORE_OPTS = [
+      ["1", "masih dibantu coach"],
+      ["2", "sedikit petunjuk"],
+      ["3", "bisa sendiri, bantu teman"]
     ];
+    const UNIQ_MAX = 140, UNIQ_MIN = 30;
+    // Sama dengan students.flow di branch-portal: huruf awal dikecilkan kecuali singkatan, titik akhir dibuang.
+    function flowText(t) {
+      t = String(t || "").replace(/\s+/g, " ").trim().replace(/[.!? ]+$/, "");
+      return t.length > 1 && /[A-Z]/.test(t[0]) && !/[A-Z]/.test(t[1]) ? t[0].toLowerCase() + t.slice(1) : t;
+    }
     function levelOf(t) { return t >= 10 ? "Mahir" : t >= 7 ? "Berkembang" : "Mulai Berkembang"; }
     function esc(x) { return String(x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 
@@ -2077,29 +2104,32 @@
       const opts = (state.allSessions || []).filter((x) => x.slotId !== it.slotId && x.branch === it.branch && x.materi === it.materi && x.iso && x.iso > (it.iso || ""));
       if (!kids.length) { wrap.innerHTML = '<p class="hint-top">Belum ada nama anak untuk sesi ini di tab Class-Session (kolom Student 1-6). Absen kelas tetap bisa dikirim.</p>'; return; }
       let h = it.day2
-        ? '<p class="hint-top">Day 2: untuk anak yang hadir, isi nilai report card, komentar, dan unggah foto. Skor 1 = masih dibantu coach, 2 = bisa dengan sedikit petunjuk, 3 = bisa sendiri dan membantu teman. Nilai pre-test dan post-test terisi otomatis dari hasil tes. Foto hanya memuat anak yang bersangkutan.</p>'
+        ? '<p class="hint-top">Day 2: untuk anak yang hadir, beri skor 4 keterampilan, tulis satu kalimat tentang anak, lalu unggah foto. Isinya dibaca langsung oleh orang tua di report card. Pre-test dan post-test terisi otomatis dari hasil tes.</p>'
         : '<p class="hint-top">Tandai hadir atau tidak hadir untuk tiap anak.</p>';
       if (it.day2) h += `<div class="kid-card" id="robotCard"><div class="field"><label>Foto robot tim <span class="req">*</span></label>
             <span class="hint-top">Satu foto robot yang dirakit di kelas, dipakai untuk semua anak. Jangan ikutkan wajah anak lain.</span>
             <input type="file" accept="image/*" class="kid-file" data-jenis="robot" aria-label="Foto robot tim"><span class="kid-up" data-for="robot"></span></div></div>`;
+      if (it.day2) h = '<div class="kid-progress" id="kidProgress" aria-live="polite"><span id="kidProgressTxt">0 dari ' + kids.length + ' anak lengkap</span><span class="bar"><i id="kidProgressBar"></i></span><button type="button" class="btn btn-ghost btn-sm" id="btnNextKid">Ke anak berikutnya</button></div>' + h;
       kids.forEach((n, i) => {
         h += `<div class="kid-card" data-kid="${i}">
-          <div class="kid-head"><span class="kid-name">${esc(n)}${sus.has(n) ? ' <em>(susulan)</em>' : ""}</span>
+          <div class="kid-head"><span class="kid-name">${esc(n)}${sus.has(n) ? ' <em>(susulan)</em>' : ""} ${it.day2 ? '<span class="kid-badge">Belum lengkap</span>' : ""}</span>
             <div class="kid-seg" role="radiogroup" aria-label="Kehadiran ${esc(n)}">
               <label><input type="radio" name="kid${i}" value="1" checked><span>Hadir</span></label>
               <label class="is-absent"><input type="radio" name="kid${i}" value="0"><span>Tidak hadir</span></label>
             </div></div>`;
         if (it.day2) {
           h += `<div class="kid-grade">` + SKILLS.map((sk, k) =>
-            `<div class="grade-row"><span>${sk}</span><select class="control kid-skill" data-k="${k}" aria-label="${esc(sk)} ${esc(n)}">${SKILL_OPTS.map((o) => `<option value="${o[0]}">${o[1]}</option>`).join("")}</select></div>`).join("") +
+            `<div class="grade-row" role="radiogroup" aria-label="${esc(sk.n)} ${esc(n)}"><div class="g-name">${sk.n}<small>${sk.d}</small></div>
+              <input type="hidden" class="kid-skill" data-k="${k}" value="">
+              <div class="score-seg">${SCORE_OPTS.map((o) => `<label><input type="radio" name="sc${i}_${k}" value="${o[0]}"><span><b>${o[0]}</b>${o[1]}</span></label>`).join("")}</div></div>`).join("") +
             `<div class="kid-total">Total: <span class="kt">-</span> dari 12 · <span class="kl">-</span></div>
              <div class="field"><label>Nama panggilan <span class="req">*</span></label>
                <input type="text" class="control kid-nick" maxlength="30" value="${esc(n.split(" ")[0])}" aria-label="Nama panggilan ${esc(n)}"></div>
-             <div class="field"><label>Apa yang menonjol dari anak ini hari ini? <span class="req">*</span></label>
-               <span class="hint-top">Satu kalimat utuh yang akan dibaca orang tua. Minimal 30 karakter.</span>
-               <textarea class="control kid-uniq" rows="2" maxlength="300" placeholder="Contoh: Cepat menemukan kenapa robot menabrak, lalu memperbaikinya sendiri tanpa dibantu." aria-label="Yang menonjol ${esc(n)}"></textarea></div>
-             <div class="field"><label>Saran untuk di rumah (opsional)</label>
-               <input type="text" class="control kid-tip" maxlength="200" placeholder="Contoh: Coba ubah angka kecepatan di rumah dan lihat bedanya." aria-label="Saran ${esc(n)}"></div>
+             <div class="field"><label>Apa yang paling menonjol dari anak ini hari ini? <span class="req">*</span></label>
+               <span class="hint-top">Tulis hal yang kamu lihat langsung, satu kalimat, tanpa titik di akhir. Orang tua yang membacanya.</span>
+               <textarea class="control kid-uniq" rows="2" maxlength="${UNIQ_MAX}" placeholder="Contoh: cepat menemukan kenapa robot menabrak, lalu memperbaikinya sendiri" aria-label="Yang menonjol ${esc(n)}"></textarea>
+               <div class="uniq-meta"><span class="uc">0 / ${UNIQ_MAX}</span><span>Minimal ${UNIQ_MIN} huruf</span></div>
+               <div class="uniq-prev"><strong>Begini bunyinya di report card</strong><span class="up">Isi kalimat di atas untuk melihat pratinjau.</span></div></div>
              <div class="kid-photos">
                <div class="field"><label>Foto anak <span class="req">*</span></label>
                  <input type="file" accept="image/*" class="kid-file" data-jenis="anak" aria-label="Foto ${esc(n)}"><span class="kid-up" data-for="anak"></span></div>
@@ -2114,7 +2144,11 @@
       });
       if (kids.length > 6) h = `<div class="alert-box alert-danger show" role="status">Kelas ini jadi ${kids.length} anak (lebih dari 6) karena ada anak susulan.</div>` + h;
       wrap.innerHTML = h;
+      draftLock = true;
+      restoreDraft();
       wrap.querySelectorAll(".kid-card[data-kid]").forEach(syncKidCard);
+      draftLock = false;
+      refreshProgress();
     }
     function compressImage(file, maxDim, quality) {
       return new Promise((resolve, reject) => {
@@ -2189,6 +2223,7 @@
         input.dataset.url = u1; input.dataset.slideurl = u2;
         note.className = "kid-up ok";
         note.innerHTML = `<img class="kid-prev" src="${slide.preview}" alt="Pratinjau potongan untuk report card"> Terunggah. Beginilah potongan di report card.`;
+        if (card && card.dataset.kid !== undefined) refreshKid(card);
       } catch (err) {
         note.className = "kid-up bad"; note.textContent = "Gagal: " + err.message + " Pilih foto lagi.";
       } finally { state.pendingUploads--; }
@@ -2205,7 +2240,90 @@
       const t = sel.reduce((a, b) => a + b, 0);
       card.querySelector(".kt").textContent = full ? t : "-";
       card.querySelector(".kl").textContent = full ? levelOf(t) : "-";
+      refreshKid(card);
     }
+    function kidComplete(card) {
+      if (!card.querySelector(".kid-grade")) return true;
+      if (!card.querySelector('input[type=radio][value="1"][name^="kid"]').checked) return true;
+      const full = [...card.querySelectorAll(".kid-skill")].every((x) => Number(x.value) > 0);
+      const nick = card.querySelector(".kid-nick").value.trim();
+      const u = card.querySelector(".kid-uniq").value.trim();
+      const fa = card.querySelector('.kid-file[data-jenis="anak"]').dataset.url;
+      const fk = card.querySelector('.kid-file[data-jenis="kode"]').dataset.url;
+      return !!(full && nick && u.length >= UNIQ_MIN && fa && fk);
+    }
+    function refreshKid(card) {
+      const uq = card.querySelector(".kid-uniq");
+      if (uq) {
+        const len = uq.value.trim().length;
+        const uc = card.querySelector(".uc");
+        uc.textContent = len + " / " + UNIQ_MAX;
+        uc.classList.toggle("over", len > 0 && len < UNIQ_MIN);
+        const nick = card.querySelector(".kid-nick").value.trim() || "anak";
+        card.querySelector(".up").textContent = len
+          ? "Yang paling menonjol dari " + nick + " di kelas: " + flowText(uq.value) + "."
+          : "Isi kalimat di atas untuk melihat pratinjau.";
+      }
+      const badge = card.querySelector(".kid-badge");
+      if (badge) {
+        const ok = kidComplete(card);
+        badge.textContent = ok ? "Lengkap" : "Belum lengkap";
+        badge.classList.toggle("ok", ok);
+        card.classList.toggle("is-done", ok);
+      }
+      refreshProgress();
+    }
+    function refreshProgress() {
+      const cards = [...document.querySelectorAll("#kidsWrap .kid-card[data-kid]")];
+      const txt = document.getElementById("kidProgressTxt");
+      if (!txt) return;
+      const done = cards.filter(kidComplete).length;
+      txt.textContent = done + " dari " + cards.length + " anak lengkap";
+      document.getElementById("kidProgressBar").style.width = (cards.length ? done / cards.length * 100 : 0) + "%";
+      saveDraft();
+    }
+    function draftKey() { const it = currentAbsItem(); return it ? "crcDraftNilai:" + it.slotId : ""; }
+    let draftLock = false;
+    function saveDraft() {
+      if (draftLock) return;
+      const k = draftKey(); if (!k) return;
+      const d = {};
+      document.querySelectorAll("#kidsWrap .kid-card[data-kid]").forEach((c) => {
+        if (!c.querySelector(".kid-grade")) return;
+        d[c.dataset.kid] = { s: [...c.querySelectorAll(".kid-skill")].map((x) => x.value), n: c.querySelector(".kid-nick").value, u: c.querySelector(".kid-uniq").value };
+      });
+      try { localStorage.setItem(k, JSON.stringify(d)); } catch (e) {}
+    }
+    function restoreDraft() {
+      const k = draftKey(); if (!k) return;
+      let d; try { d = JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { d = null; }
+      if (!d) return;
+      document.querySelectorAll("#kidsWrap .kid-card[data-kid]").forEach((c) => {
+        const x = d[c.dataset.kid]; if (!x || !c.querySelector(".kid-grade")) return;
+        c.querySelectorAll(".kid-skill").forEach((h, i) => {
+          h.value = x.s[i] || "";
+          const r = c.querySelector('input[name="sc' + c.dataset.kid + "_" + i + '"][value="' + h.value + '"]');
+          if (r) r.checked = true;
+        });
+        c.querySelector(".kid-nick").value = x.n || c.querySelector(".kid-nick").value;
+        c.querySelector(".kid-uniq").value = x.u || "";
+        syncKidCard(c);
+      });
+    }
+    // Skor dari tombol 1-2-3 disimpan ke input tersembunyi sebelum event change dibaca syncKidCard.
+    $("kidsWrap").addEventListener("input", (e) => {
+      const t = e.target;
+      if (t.matches('.score-seg input[type=radio]')) { t.closest(".grade-row").querySelector(".kid-skill").value = t.value; }
+      const card = t.closest(".kid-card[data-kid]");
+      if (card && t.matches(".score-seg input, .kid-nick, .kid-uniq")) syncKidCard(card);
+    });
+    document.addEventListener("click", (e) => {
+      if (e.target && e.target.id === "btnNextKid") {
+        const next = [...document.querySelectorAll("#kidsWrap .kid-card[data-kid]")].find((c) => !kidComplete(c));
+        if (next) next.scrollIntoView({ behavior: "smooth", block: "center" });
+        else showToast("Semua anak sudah lengkap.");
+      }
+    });
     $("kidsWrap").addEventListener("change", (e) => {
       const card = e.target.closest(".kid-card[data-kid]");
       if (card) syncKidCard(card);
@@ -2223,17 +2341,16 @@
         if (!hadir) { o.susulan = card.querySelector(".kid-sus").value; o.alasan = card.querySelector(".kid-why").value.trim(); }
         if (it.day2 && hadir) {
           const sk = [...card.querySelectorAll(".kid-skill")].map((x) => Number(x.value));
-          if (sk.some((n) => !n)) { if (!error) error = `Nilai report card ${nama} belum lengkap. Isi 4 keterampilan.`; }
+          if (sk.some((n) => !n)) { if (!error) error = `Skor ${nama} belum lengkap. Pilih 1, 2, atau 3 untuk keempat keterampilan.`; }
           o.skor = sk;
           o.panggilan = card.querySelector(".kid-nick").value.trim();
           o.menonjol = card.querySelector(".kid-uniq").value.trim();
-          o.saran = card.querySelector(".kid-tip").value.trim();
           o.fotoAnak = card.querySelector('.kid-file[data-jenis="anak"]').dataset.url || "";
           o.fotoKode = card.querySelector('.kid-file[data-jenis="kode"]').dataset.url || "";
           o.fotoAnakSlide = card.querySelector('.kid-file[data-jenis="anak"]').dataset.slideurl || "";
           o.fotoKodeSlide = card.querySelector('.kid-file[data-jenis="kode"]').dataset.slideurl || "";
           if (!error && !o.panggilan) error = `Nama panggilan ${nama} belum diisi.`;
-          if (!error && o.menonjol.length < 30) error = `Komentar "yang menonjol" untuk ${nama} minimal 30 karakter, tulis satu kalimat utuh.`;
+          if (!error && o.menonjol.length < 30) error = `Kalimat "yang menonjol" untuk ${nama} minimal ${UNIQ_MIN} huruf, tulis satu kalimat utuh.`;
           if (!error && !o.fotoAnak) error = `Foto ${nama} belum diunggah.`;
           if (!error && !o.fotoKode) error = `Foto kode ${nama} belum diunggah.`;
         }
