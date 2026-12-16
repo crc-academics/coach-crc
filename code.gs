@@ -977,7 +977,6 @@ function doGet(e) {
     }
 
     // Coba ulang report card yang GAGAL: kosongkan selnya lalu proses lagi
-    if (action === "reportCardSample") return jsonResponse({ ok: true, url: reportCardSample() });
     if (action === "buildReportCards") {
       const ext = SpreadsheetApp.openById(CONFIG.SCHEDULE_SPREADSHEET_ID);
       const sh = ext.getSheetByName(ANAK_SHEET_NAME);
@@ -2107,15 +2106,3 @@ function buildPendingReportCards() {
   }
 }
 
-
-// Uji generator dengan data contoh (gambar contoh dari chart) tanpa menyentuh sheet. Hasil: link salinan "[CONTOH]".
-function reportCardSample() {
-  const blob = Charts.newColumnChart().setDimensions(478, 352)
-    .setDataTable(Charts.newDataTable().addColumn(Charts.ColumnType.STRING, "x").addColumn(Charts.ColumnType.NUMBER, "y")
-      .addRow(["A", 3]).addRow(["B", 5]).addRow(["C", 2]).build()).build().getAs("image/png");
-  const r = ["", "HP-CONTOH", "Bogor - Air Mancur Plus", "Selasa, 15 Des", "Builder Day 2", "Ananda Putri Wulandari", "Hadir",
-    3, 2, 3, 2, 10, "Mahir", 9, 13, "Cepat menemukan kenapa robot menabrak, lalu memperbaikinya sendiri tanpa dibantu.", "Coach Demo", "",
-    "", "", "", "Ananda", "Coba ubah angka kecepatan di rumah dan lihat bedanya.", "", "", "",
-    "Code Goal Game & Robot Pendayung", "micro:bit & Robot Sepak Bola", "Naik 4 poin", "", "", "", ""];
-  return buildReportCard(r, blob);
-}
