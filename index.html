@@ -1362,7 +1362,7 @@
       selectedSlotIds: new Set(),
       availCode: "",
       availTrack: "",
-      myClasses: { mine: [], substitute: [] },
+      myClasses: { mine: [], substitute: [] }, allSessions: [],
       trainPhoto: null,
       classPhoto: null,
       softGateRequired: false,
@@ -2002,7 +2002,7 @@
       try {
         const res = await fetch(`${GAS_WEB_APP_URL}?action=myClasses&email=${encodeURIComponent(st.email)}`);
         const data = await res.json();
-        if (data && data.ok) state.myClasses = { mine: data.mine || [], substitute: data.substitute || [] };
+        if (data && data.ok) { state.myClasses = { mine: data.mine || [], substitute: data.substitute || [] }; state.allSessions = data.all || []; }
       } catch (_) {}
       renderAbsenSessions();
     }
@@ -2063,14 +2063,16 @@
       const wrap = $("kidsWrap");
       const it = currentAbsItem();
       if (!it) { wrap.innerHTML = '<p class="hint-top">Pilih sesi dulu, daftar anak muncul otomatis dari tab Class-Session.</p>'; return; }
-      const kids = it.students || [];
+      const kids = (it.students || []).concat((it.susulan || []).filter((n) => !(it.students || []).includes(n)));
+      const sus = new Set(it.susulan || []);
+      const opts = (state.allSessions || []).filter((x) => x.slotId !== it.slotId && x.branch === it.branch && x.materi === it.materi && x.iso && x.iso > (it.iso || ""));
       if (!kids.length) { wrap.innerHTML = '<p class="hint-top">Belum ada nama anak untuk sesi ini di tab Class-Session (kolom Student 1-6). Absen kelas tetap bisa dikirim.</p>'; return; }
       let h = it.day2
         ? '<p class="hint-top">Day 2: untuk anak yang hadir, isi nilai report card. Skor 1 = masih dibantu coach, 2 = bisa dengan sedikit petunjuk, 3 = bisa sendiri dan membantu teman. Nilai pre-test dan post-test terisi otomatis dari hasil tes.</p>'
         : '<p class="hint-top">Tandai hadir atau tidak hadir untuk tiap anak.</p>';
       kids.forEach((n, i) => {
         h += `<div class="kid-card" data-kid="${i}">
-          <div class="kid-head"><span class="kid-name">${esc(n)}</span>
+          <div class="kid-head"><span class="kid-name">${esc(n)}${sus.has(n) ? ' <em>(susulan)</em>' : ""}</span>
             <div class="kid-seg" role="radiogroup" aria-label="Kehadiran ${esc(n)}">
               <label><input type="radio" name="kid${i}" value="1" checked><span>Hadir</span></label>
               <label class="is-absent"><input type="radio" name="kid${i}" value="0"><span>Tidak hadir</span></label>
@@ -2081,13 +2083,18 @@
             `<div class="kid-total">Total: <span class="kt">-</span> dari 12 · <span class="kl">-</span></div>
              <input type="text" class="control kid-uniq" maxlength="300" placeholder="Keunikan anak di kelas (opsional)" aria-label="Keunikan ${esc(n)}"></div>`;
         }
+        h += `<div class="kid-resched" style="display:none">
+          <select class="control kid-sus" aria-label="Susulan ${esc(n)}"><option value="">Belum ditentukan, admin yang hubungi orang tua</option>${opts.map((x) => `<option value="${esc(x.slotId)}">${esc(x.dayDate)} · ${esc(x.time)}</option>`).join("")}</select>
+          <input type="text" class="control kid-why" maxlength="200" placeholder="Alasan tidak hadir (opsional)" aria-label="Alasan ${esc(n)}"></div>`;
         h += `</div>`;
       });
+      if (kids.length > 6) h = `<div class="alert-box alert-danger show" role="status">Kelas ini jadi ${kids.length} anak (lebih dari 6) karena ada anak susulan.</div>` + h;
       wrap.innerHTML = h;
       wrap.querySelectorAll(".kid-card").forEach(syncKidCard);
     }
     function syncKidCard(card) {
       const present = card.querySelector('input[type=radio][value="1"]').checked;
+      card.querySelector(".kid-resched").style.display = present ? "none" : "";
       const g = card.querySelector(".kid-grade");
       if (!g) return;
       g.style.display = present ? "" : "none";
@@ -2103,13 +2110,15 @@
     });
     function collectKids() {
       const it = currentAbsItem();
-      if (!it || !(it.students || []).length) return { items: [], error: "" };
+      const roster = (it ? (it.students || []).concat((it.susulan || []).filter((n) => !(it.students || []).includes(n))) : []);
+      if (!roster.length) return { items: [], error: "" };
       const items = [];
       let error = "";
       $("kidsWrap").querySelectorAll(".kid-card").forEach((card) => {
-        const nama = it.students[Number(card.dataset.kid)];
+        const nama = roster[Number(card.dataset.kid)];
         const hadir = card.querySelector('input[type=radio][value="1"]').checked;
         const o = { nama, hadir };
+        if (!hadir) { o.susulan = card.querySelector(".kid-sus").value; o.alasan = card.querySelector(".kid-why").value.trim(); }
         if (it.day2 && hadir) {
           const sk = [...card.querySelectorAll(".kid-skill")].map((x) => Number(x.value));
           if (sk.some((n) => !n)) { if (!error) error = `Nilai report card ${nama} belum lengkap. Isi 4 keterampilan.`; }
@@ -2183,7 +2192,12 @@
           ["Status", $("absStatus").value],
           ["Jam Aktual", `${start} - ${end}`]
         ];
-        if (kids.items.length) summary.push(["Anak hadir", `${kids.items.filter((k) => k.hadir).length} dari ${kids.items.length}`]);
+        if (kids.items.length) {
+          const h = kids.items.filter((k) => k.hadir).map((k) => k.nama);
+          const t = kids.items.filter((k) => !k.hadir).map((k) => k.nama + (k.susulan ? " (susulan dijadwalkan)" : " (susulan belum ditentukan)"));
+          summary.push(["Anak hadir", `${h.length}: ${h.join(", ") || "-"}`]);
+          if (t.length) summary.push(["Tidak hadir", t.join("; ")]);
+        }
         resetAbsenSession();
         loadMyClasses();
         showReceipt("Absen kelas tercatat!", "Data masuk ke tabel jadwal Class-Session dan foto tersimpan di Drive.", summary, data.photoUrl, "3", "Absen Sesi Lainnya");

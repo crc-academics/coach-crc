@@ -494,6 +494,7 @@ function readHpTableRowsDetailed() {
         week: normalizeHpWeekLabel(r[0]),
         dayDate: dayDate || "-",
         time: String(r[6] || "").trim() || "Belum diatur",
+        iso: iso,
         materi: normalizeMateri(track + " Day " + day)
       }
     });
@@ -521,6 +522,7 @@ function readSessionRows() {
     return {
       row: src.startR + x.idx,
       slot: s,
+      iso: s.iso,
       students: (stuCols[x.idx] || []).map(function (n) { return String(n || "").trim(); }).filter(Boolean),
       v: [
         s.slotId, s.branch, s.week, s.dayDate, s.time, s.materi,
@@ -1641,7 +1643,8 @@ function isSessionStarted(dayDate, time) {
 }
 
 function listClassesForCoach(ss, emailLower) {
-  const out = { ok: true, mine: [], substitute: [] };
+  const out = { ok: true, mine: [], substitute: [], all: [] };
+  const susulanMap = susulanBySlot();
   const coachSheet = ss.getSheetByName(CONFIG.COACH_DATA_SHEET_NAME);
   if (!coachSheet) return out;
   const info = buildCoachIndex(coachSheet).byEmail[emailLower];
@@ -1649,6 +1652,7 @@ function listClassesForCoach(ss, emailLower) {
   readSessionRows().rows.forEach(function (x) {
     const r = x.v;
     const slotId = String(r[0] || "").trim();
+    if (slotId) out.all.push({ slotId: slotId, branch: r[1], dayDate: r[3], time: r[4], materi: normalizeMateri(r[5]), iso: x.iso || "" });
     const finalCoach = String(r[8] || "").trim();
     if (!slotId || !finalCoach || !isSessionStarted(r[3], r[4])) return;
     const materi = normalizeMateri(r[5]);
@@ -1657,7 +1661,8 @@ function listClassesForCoach(ss, emailLower) {
     const item = {
       slotId: slotId, branch: r[1], week: r[2], dayDate: r[3], time: r[4], materi: materi,
       finalCoach: finalCoach, status: String(r[10] || ""), done: done,
-      students: x.students || [], day2: /day 2$/i.test(materi)
+      iso: x.iso || "",
+      students: x.students || [], susulan: susulanMap[slotId] || [], day2: /day 2$/i.test(materi)
     };
     if (finalCoach.toLowerCase() === info.name.toLowerCase()) {
       out.mine.push(item);
@@ -1703,7 +1708,8 @@ function handleSubmitAbsen(ss, body) {
     if (info.validasi[materi] !== "oke") return { ok: false, message: "Bukti training " + materi + " kamu belum berstatus Oke, jadi belum bisa menggantikan." };
   }
 
-  const anakCheck = validateAnakInput(body.anak, hit.students || [], /day 2$/i.test(materi));
+  const susulanNames = susulanBySlot()[slotId] || [];
+  const anakCheck = validateAnakInput(body.anak, (hit.students || []).concat(susulanNames), /day 2$/i.test(materi), sessions.rows, slotId);
   if (!anakCheck.ok) return anakCheck;
 
   const tp = hpTimeParts(row[4]);
@@ -1745,7 +1751,7 @@ const ANAK_HEADERS = [
   "Timestamp", "Slot ID", "Cabang", "Tanggal Sesi", "Materi", "Nama Anak", "Kehadiran",
   "Membaca & Mengubah Kode (1-3)", "Merakit & Menguji Robot (1-3)", "Mencari & Memperbaiki Masalah (1-3)", "Kerja Sama & Tantangan (1-3)",
   "Total (dari 12)", "Level", "Pre-Test (dari 15)", "Post-Test (dari 15)", "Keunikan Anak di Kelas",
-  "Coach", "Email Coach"
+  "Coach", "Email Coach", "Alasan Tidak Hadir", "Susulan ke Slot ID", "Status Susulan"
 ];
 
 function reportLevel(total) {
@@ -1753,7 +1759,7 @@ function reportLevel(total) {
 }
 
 // anak: [{nama, hadir:true|false, skor:[a,b,c,d], keunikan}]. Day 2: anak yang hadir wajib punya 4 skor 1-3.
-function validateAnakInput(anak, students, day2) {
+function validateAnakInput(anak, students, day2, sessionRows, slotId) {
   if (!students.length) return { ok: true, items: [] };
   if (!Array.isArray(anak) || !anak.length) return { ok: false, message: "Absen anak belum diisi. Tandai hadir atau tidak hadir untuk tiap anak." };
   const byName = {};
@@ -1766,7 +1772,19 @@ function validateAnakInput(anak, students, day2) {
     if (!nama) return { ok: false, message: "Nama anak \"" + String(a.nama || "") + "\" tidak ada di daftar sesi ini. Muat ulang halaman." };
     seen[nama] = true;
     const hadir = a.hadir === true;
-    const it = { nama: nama, hadir: hadir, skor: null, keunikan: "" };
+    const it = { nama: nama, hadir: hadir, skor: null, keunikan: "", alasan: "", susulan: "" };
+    if (!hadir) {
+      it.alasan = String(a.alasan || "").replace(/\s+/g, " ").trim().slice(0, 200);
+      const target = String(a.susulan || "").trim();
+      if (target) {
+        const cur = (sessionRows || []).filter(function (x) { return x.v[0] === slotId; })[0];
+        const tg = (sessionRows || []).filter(function (x) { return x.v[0] === target; })[0];
+        if (!cur || !tg || target === slotId || tg.v[5] !== cur.v[5] || tg.v[1] !== cur.v[1]) {
+          return { ok: false, message: "Sesi susulan untuk " + nama + " tidak valid. Pilih sesi dengan cabang dan materi yang sama." };
+        }
+        it.susulan = target;
+      }
+    }
     if (day2 && hadir) {
       const sk = (Array.isArray(a.skor) ? a.skor : []).map(Number);
       if (sk.length !== 4 || sk.some(function (n) { return n !== 1 && n !== 2 && n !== 3; })) {
@@ -1812,6 +1830,15 @@ function saveAnakRows(ss, meta, items) {
     });
   }
   const isDay2 = /day 2$/i.test(meta.materi);
+  // Anak yang tadinya dijadwalkan susulan ke sesi ini: tutup baris lamanya.
+  if (last >= 2) {
+    const old = sh.getRange(2, 1, last - 1, ANAK_HEADERS.length).getDisplayValues();
+    old.forEach(function (r, i) {
+      if (r[19] !== meta.slotId || r[20] !== "Dijadwalkan") return;
+      const it = items.filter(function (x) { return x.nama.toLowerCase() === String(r[5]).toLowerCase(); })[0];
+      if (it) sh.getRange(i + 2, 21).setValue(it.hadir ? "Sudah hadir susulan" : "Dijadwalkan ulang");
+    });
+  }
   items.forEach(function (it) {
     const sk = it.skor || ["", "", "", ""];
     const total = it.skor ? sk[0] + sk[1] + sk[2] + sk[3] : "";
@@ -1819,7 +1846,9 @@ function saveAnakRows(ss, meta, items) {
     const row = [
       meta.nowWib, meta.slotId, meta.branch, meta.dayDate, meta.materi, it.nama, it.hadir ? "Hadir" : "Tidak Hadir",
       sk[0], sk[1], sk[2], sk[3], total, it.skor ? reportLevel(total) : "", pp.pre, pp.post, it.keunikan,
-      meta.coach, meta.email
+      meta.coach, meta.email,
+      it.hadir ? "" : it.alasan, it.hadir ? "" : it.susulan,
+      it.hadir ? "" : (it.susulan ? "Dijadwalkan" : "Belum dijadwalkan")
     ];
     const at = existing[meta.slotId + "|" + it.nama.toLowerCase()];
     const r = at || (sh.getLastRow() + 1);
@@ -1827,4 +1856,18 @@ function saveAnakRows(ss, meta, items) {
     if (!at) existing[meta.slotId + "|" + it.nama.toLowerCase()] = r;
   });
   return items.length;
+}
+
+
+// Peta Slot ID sesi susulan -> nama anak yang dijadwalkan ke sesi itu dan belum hadir.
+function susulanBySlot() {
+  const map = {};
+  const ext = SpreadsheetApp.openById(CONFIG.SCHEDULE_SPREADSHEET_ID);
+  const sh = ext.getSheetByName(ANAK_SHEET_NAME);
+  if (!sh || sh.getLastRow() < 2) return map;
+  sh.getRange(2, 1, sh.getLastRow() - 1, ANAK_HEADERS.length).getDisplayValues().forEach(function (r) {
+    if (r[20] !== "Dijadwalkan" || !r[19]) return;
+    (map[r[19]] = map[r[19]] || []).push(r[5]);
+  });
+  return map;
 }
