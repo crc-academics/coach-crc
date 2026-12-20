@@ -177,6 +177,10 @@ function onScheduleSheetEdit(e) {
   try {
     if (!e || !e.range) return;
     const sh = e.range.getSheet();
+    if (sh.getName() === ANAK_SHEET_NAME) {
+      ensureStudentOptionsSheet(sh.getParent());
+      return;
+    }
     if (sh.getSheetId() !== CONFIG.SCHEDULE_TAB_GID && sh.getName() !== CONFIG.SCHEDULE_TAB) return;
     if (e.range.getLastRow() <= CONFIG.HP_TABLE_HEADER_ROW) return;
     if (e.range.getColumn() > 10) {
@@ -229,8 +233,14 @@ function syncExternalData() {
   writeSyncedSchedule(syncSheet, scheduleSlots);
   const allLead = writeCoachesToSchedule(coachSheet);
 
+  const hq = {};
+  try { ensureStudentOptionsSheet(SpreadsheetApp.openById(CONFIG.SCHEDULE_SPREADSHEET_ID)); }
+  catch (err) { hq.optionsError = err.message; console.error(err); }
+  try { hq.dashboard = updateHq_(ss); }
+  catch (err) { hq.dashboardError = err.message; console.error(err); }
   return {
     ok: true,
+    hq: hq,
     coachesSynced: masterCoaches.length,
     slotsSynced: scheduleSlots.length,
     allLead: allLead,
@@ -591,17 +601,36 @@ function ensureAbsenColumns(sh) {
 }
 
 // Tab bantu _Opsi_Student: satu kolom per cabang, isinya nama siswa dari [DEC26]DATA-STUDENT-ALL
-// (kolom B package_name diawali nama cabang, kolom N name). Murni formula, ikut terisi saat data siswa bertambah.
+// A–F mengikuti data pendaftaran. H–M menyimpan nama yang sudah hadir di kedua hari.
 function ensureStudentOptionsSheet(ext) {
   let opt = ext.getSheetByName(CONFIG.STUDENT_OPTIONS_TAB);
   if (!opt) opt = ext.insertSheet(CONFIG.STUDENT_OPTIONS_TAB);
   const q = "'" + CONFIG.STUDENT_TAB + "'!";
   const cols = HP_BRANCH_LIST.length;
-  if (opt.getMaxColumns() < cols) opt.insertColumnsAfter(opt.getMaxColumns(), cols - opt.getMaxColumns());
+  const attendance = testRows_(ext.getSheetByName(ANAK_SHEET_NAME),21);
+  const registry = testRows_(ext.getSheetByName(CONFIG.STUDENT_TAB),14).map(r=>({
+    branch:testCleanBranch(r[1]),name:String(r[13]||"").trim(),id:r[7]
+  }));
+  const done = finishedStudents_(attendance,registry);
+  const completed = HP_BRANCH_LIST.map(branch=>Array.from(new Set(registry.filter(s=>
+    s.branch===branch && done.has(testKey_("",branch,"",s.name))).map(s=>s.name))));
+  const height = Math.max(2,opt.getLastRow(),...completed.map(v=>v.length+1));
+  ensureGridDimensions(opt,Math.max(401,height),cols*2+1);
+  const helper = opt.getRange(1,cols+2,height,cols);
+  const header = HP_BRANCH_LIST.map(branch=>"Selesai · "+branch);
+  if (!helper.isBlank() && helper.getDisplayValues()[0].join("|")!==header.join("|"))
+    throw new Error("Kolom daftar selesai sudah digunakan.");
+  const values = [header];
+  for(let i=0;i<height-1;i++) values.push(completed.map(list=>{
+    const name = list[i] || "";
+    return name.startsWith("=") ? "'"+name : name;
+  }));
+  helper.setValues(values);
   opt.getRange(1, 1, 1, cols).setValues([HP_BRANCH_LIST]).setFontWeight("bold");
   const formulas = HP_BRANCH_LIST.map(function (_, i) {
     const c = columnLetter_(i + 1);
-    return '=IFERROR(SORT(UNIQUE(FILTER(' + q + '$N$2:$N, LEFT(' + q + '$B$2:$B, LEN(' + c + '$1))=' + c + '$1, ' + q + '$N$2:$N<>""))),"")';
+    const exclude = columnLetter_(cols + 2 + i);
+    return '=IFERROR(SORT(UNIQUE(FILTER(' + q + '$N$2:$N, LEFT(' + q + '$B$2:$B, LEN(' + c + '$1))=' + c + '$1, ' + q + '$N$2:$N<>"", ARRAYFORMULA(COUNTIF(' + exclude + '$2:' + exclude + ',' + q + '$N$2:$N)=0)))),"")';
   });
   const cur = opt.getRange(2, 1, 1, cols).getFormulas()[0];
   if (cur.join("|") !== formulas.join("|")) opt.getRange(2, 1, 1, cols).setFormulas([formulas]);
@@ -1810,6 +1839,10 @@ function handleSubmitAbsen(ss, body) {
     fotoRobot: anakCheck.fotoRobot || "", fotoRobotSlide: anakCheck.fotoRobotSlide || ""
   }, anakCheck.items);
 
+  try {
+    SpreadsheetApp.flush();
+    ensureStudentOptionsSheet(classSheet.getParent());
+  } catch (err) { console.error("Daftar siswa: " + err.message); }
   try { recordFeedbackCoach_(ss, slotId, info.name); } catch (err) { console.error("Feedback: " + err); }
   try { SpreadsheetApp.flush(); mirrorClassData_(ss); } catch (err) { console.error("Class Data: " + err); }
   if (anakSaved && /day 2$/i.test(materi)) scheduleReportCards(30000);

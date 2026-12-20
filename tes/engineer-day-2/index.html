@@ -371,7 +371,7 @@
             <div class="field" id="nameManualWrap" hidden>
               <label for="nameManual">Tulis namamu</label>
               <input id="nameManual" class="control" type="text" autocomplete="off" placeholder="Nama lengkap">
-              <span class="hint">Namamu belum ada di daftar, jadi tulis sendiri di sini.</span>
+              <span class="hint">Tulis namamu sesuai daftar kelas. Kalau sudah hadir dua hari, namamu tidak muncul lagi di pilihan.</span>
             </div>
           </div>
         </div>
@@ -665,6 +665,9 @@
         updateStart(); return;
       }
       renderCoaches(typeof preCoach === "string" ? preCoach : "");
+      await refreshStudentNames(token);
+    }
+    async function refreshStudentNames(token) {
       ddName.setOptions([]); ddName.setPlaceholder("Memuat nama…"); ddName.setDisabled(true); updateStart();
       try {
         const data = await api({ action: "testNames", branch: state.branch });
@@ -1126,6 +1129,7 @@
     function nextKid() {
       ddName.setValue(""); $("nameManual").value = ""; $("nameManualWrap").hidden = true;
       setupError(""); updateStart(); view("vSetup");
+      if (state.branch) refreshStudentNames(++state.namesToken);
     }
 
     /* Events */

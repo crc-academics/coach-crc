@@ -103,7 +103,9 @@ function handleTestNames(ss, branch) {
   if (!b) return { ok: false, message: "Cabang belum dipilih." };
   const seen = {};
   const names = [];
-  testReadStudents(ss).forEach(function (s) {
+  const ext = SpreadsheetApp.openById(CONFIG.SCHEDULE_SPREADSHEET_ID);
+  const attendance = testRows_(ext.getSheetByName(ANAK_SHEET_NAME),21);
+  activeStudents_(testReadStudents(ss),attendance).forEach(function (s) {
     if (s.branch !== b || seen[s.name.toLowerCase()]) return;
     seen[s.name.toLowerCase()] = true;
     names.push(s.name);
@@ -335,4 +337,190 @@ function recordFeedbackCoach_(ss, slotId, coach) {
   const cells = [];
   slots.forEach((r,i) => { if (r[0] === slotId) cells.push("V" + (i+2)); });
   if (cells.length) sheet.getRangeList(cells).setValue(coach);
+}
+
+function finishedStudents_(attendance, students) {
+  const latest = new Map(), days = new Map(), done = new Set();
+  const identity = (branch,name) => testKey_("",branch,"",name);
+  const ids = new Map();
+  for (const s of students) {
+    const key = identity(s.branch,s.name);
+    if (!ids.has(key)) ids.set(key,new Set());
+    if (s.id) ids.get(key).add(s.id);
+  }
+  for (const row of attendance) {
+    if (!row[1] || !row[2] || !row[5]) continue;
+    latest.set(testKey_(row[1],row[2],"",row[5]),row);
+  }
+  for (const row of latest.values()) {
+    const m = String(row[4]).trim().match(/^(builder|engineer)\s+day\s+([12])$/i);
+    if (!m || String(row[6]).trim().toLowerCase() !== "hadir") continue;
+    const key = identity(row[2],row[5]);
+    if (ids.has(key) && ids.get(key).size > 1) continue;
+    const track = key + m[1].toLowerCase();
+    const mask = (days.get(track)||0) | Number(m[2]);
+    days.set(track,mask);
+    if (mask===3) done.add(key);
+  }
+  return done;
+}
+
+function activeStudents_(students, attendance) {
+  const done = finishedStudents_(attendance, students);
+  return students.filter(s => !done.has(testKey_("",s.branch,"",s.name)));
+}
+
+function hqMetrics_(sessions, students, attendance, tests, feedback) {
+  const identify = studentIndex_(students);
+  const match = new Map(), entries = [], attendanceMap = new Map();
+  function addKey(key,entry) {
+    match.set(key,match.has(key) ? null : entry);
+  }
+  for (const r of attendance) attendanceMap.set(testKey_(r[1],"","",r[5]),r);
+  for (const s of sessions) {
+    const names = new Set(s.students);
+    for (const r of attendanceMap.values()) {
+      if ((r[19]===s.slot && r[20]==="Dijadwalkan") || r[1]===s.slot) names.add(r[5]);
+    }
+    for (const name of names) {
+      const a = attendanceMap.get(testKey_(s.slot,"","",name));
+      if (a && a[6]==="Tidak Hadir") continue;
+      const e = {slot:s.slot,branch:s.branch,label:s.label,date:s.iso,name,attended:!!a && a[6]==="Hadir"};
+      const id = identify(s.branch,name);
+      entries.push(e);
+      addKey(testKey_(s.iso,s.branch,s.label,name),e);
+      if (id) {
+        addKey(JSON.stringify([id,s.slot]),e);
+        addKey(testKey_(s.iso,s.branch,s.label,id),e);
+      }
+    }
+  }
+  const unmatched = [];
+  for (const r of tests) {
+    const label = testMateriLabel(r[4]);
+    const e = match.get(r[15] && r[16] ? JSON.stringify([r[15],r[16]]) : testKey_(r[1],r[3],label,r[15]||r[6]));
+    if (!e || !["pre","post"].includes(r[5])) unmatched.push(r);
+    else e[r[5]] = r;
+  }
+  const actual = new Set(feedback.map(r=>r[0]));
+  const percent = (n,total) => total ? n/total : "—";
+  const mean = values => values.length ? values.reduce((a,b)=>a+b,0)/values.length : "—";
+  function progress(label, group) {
+    const paired = group.filter(e=>e.pre && e.post && e.pre[11]!=="" && e.post[11]!=="" &&
+      Number.isFinite(+e.pre[11]) && Number.isFinite(+e.post[11]));
+    return [label,group.length,group.filter(e=>e.attended).length,
+      ...["pre","post"].map(k=>percent(group.filter(e=>e[k]).length,group.length)),
+      paired.length,mean(paired.map(e=>Number(e.post[11])-Number(e.pre[11])))];
+  }
+  function ratingGroup(label, data, columns) {
+    const chosen = [];
+    let auto = 0;
+    for (const r of data) {
+      const defaults = String(r[19]||"").split(",").map(Number);
+      for (const i of columns) {
+        const v = Number(r[i]);
+        if (!(v>=1 && v<=5)) continue;
+        if (defaults.includes(i-6)) auto++;
+        else chosen.push(v);
+      }
+    }
+    return [label,data.length,chosen.length,auto,mean(chosen),percent(chosen.filter(v=>v>=4).length,chosen.length),percent(auto,auto+chosen.length)];
+  }
+  const byCoach = new Map();
+  for (const r of feedback) {
+    const coach = r[21] || (r[6] ? r[6]+" (pilihan siswa)" : "Belum terkonfirmasi");
+    if (!byCoach.has(coach)) byCoach.set(coach,[]);
+    byCoach.get(coach).push(r);
+  }
+  return {
+    progress:[progress("Semua cabang",entries),...HP_BRANCH_LIST.map(b=>progress(b,entries.filter(e=>e.branch===b)))],
+    completed:finishedStudents_(attendance,students).size,
+    unmatched, entries, feedback,
+    missing:entries.filter(e=>!e.pre || !e.post || (e.post[14] && !actual.has(e.post[14]))).map(e=>
+      [e.name,e.date,e.label,e.slot,e.pre?"✓":"Belum",e.post?"✓":"Belum",!e.post?"Menunggu":!e.post[14]?"Tes lama":actual.has(e.post[14])?"✓":"Belum"]),
+    materials:TEST_MATERI.map(m=>ratingGroup(m.label,feedback.filter(r=>r[4]===m.label),[12])),
+    coaches:Array.from(byCoach,([name,data])=>ratingGroup(name,data,[7,8,9,10,11])),
+    interest:["Ingin ikut lagi","Ingin mengajak teman"].map((label,i)=>ratingGroup(label,feedback.filter(r=>/Day 2$/i.test(r[4])),[17+i]))
+  };
+}
+
+function renderHq_(ss, data) {
+  const name = "Dashboard HQ";
+  const title = "Holiday Program  ·  Dashboard HQ";
+  let sh = ss.getSheetByName(name);
+  if (!sh) sh = ss.insertSheet(name);
+  if (sh.getLastRow() && sh.getRange("A1").getValue() !== title) throw new Error("Dashboard HQ sudah digunakan.");
+  const rows=[], bands=[], headings=[], notes=[], empty=[], formats=[];
+  function line(values) {
+    rows.push(values.concat(Array(7-values.length).fill("")).map(v=>typeof v==="string" && /^[=+@-]/.test(v) ? "'"+v : v));
+    return rows.length;
+  }
+  function note(text) { notes.push(line([text])); }
+  function block(label,headers,values,placeholder,pattern) {
+    bands.push(line([label]));
+    headings.push(line(headers));
+    if (!values.length) empty.push(line([placeholder]));
+    else {
+      if (pattern) formats.push([rows.length+1,values.length,pattern]);
+      values.forEach(line);
+    }
+  }
+  line([title]);
+  note("Desember 2026     •     Diperbarui "+nowWibStr()+" WIB     •     "+data.completed+" siswa selesai dua hari     •     "+data.feedback.length+" feedback     •     "+data.unmatched.length+" hasil tes perlu dicek");
+  const num='0.0', pct='0%', txt='@', int='0';
+  block("01     Progres tes per cabang",["Cabang","Siswa × sesi","Hadir","Pre-test","Post-test","Pasangan tes","Δ skor (poin)"],
+    data.progress,"",[txt,int,int,pct,pct,int,num]);
+  note("Dasar persentase: siswa di sesi yang sudah dimulai, kecuali yang tercatat tidak hadir. Δ skor = rata-rata post-test dikurangi pre-test pada sesi yang sama.");
+  const ratingHeaders=["","Respons","Pilihan aktif","Nilai otomatis","Rata-rata / 5","Nilai 4–5","% otomatis"];
+  const ratingFormats=[txt,int,int,int,num,pct,pct];
+  function ratings(title,first,values) {
+    block(title,[first].concat(ratingHeaders.slice(1)),values,"Belum ada feedback untuk bagian ini.",ratingFormats);
+  }
+  ratings("02     Pengalaman belajar bersama coach","Coach",data.coaches);
+  ratings("03     Penilaian kegiatan","Materi",data.materials);
+  ratings("04     Minat setelah Day 2","Pertanyaan",data.interest);
+  note("Rata-rata dan persentase nilai 4–5 hanya memakai pilihan aktif. Kolom % otomatis menghitung porsi bintang bawaan yang tidak disentuh.");
+  block("05     Siswa yang perlu ditindaklanjuti",["Nama siswa","Tanggal","Materi","Slot ID","Pre-test","Post-test","Feedback"],data.missing,"Tidak ada tes atau feedback tertunda untuk sesi yang sudah dimulai.");
+  block("06     Hasil yang belum cocok dengan daftar sesi",["Nama siswa","Tanggal tes","Materi","Jenis tes","Skor","Cabang","Coach di tes"],
+    data.unmatched.map(r=>[r[6],r[1],testMateriLabel(r[4]),r[5],r[11],r[3],r[8]]),"Semua hasil tes cocok dengan sesi.");
+  note("Cek nama, cabang, dan tanggal sebelum mengaitkan hasil ke sesi. Hasil yang belum cocok tidak masuk ke persentase di atas.");
+  const comments=data.feedback.filter(r=>r[15]||r[16]).map(r=>[r[21]||r[6],r[2],r[4],r[3],r[5],r[15],r[16]]);
+  block("07     Pesan dan saran siswa",["Coach","Tanggal","Materi","Cabang","Nama","Pesan","Ide dan saran"],comments,"Belum ada pesan atau saran.");
+  const length=rows.length;
+  ensureGridDimensions(sh,length,7);
+  const area=sh.getRange(1,1,Math.max(length,sh.getLastRow()),7);
+  area.breakApart().clearContent().clearFormat();
+  const body=sh.getRange(1,1,length,7);
+  body.setValues(rows).setFontFamily("Arial").setFontSize(10).setFontColor("#193651")
+    .setVerticalAlignment("middle").setWrap(true).setHorizontalAlignment("center");
+  sh.getRange(1,1,length,1).setHorizontalAlignment("left");
+  sh.setRowHeights(1,length,34);
+  [216,111,124,142,106,165,165].forEach((width,i)=>sh.setColumnWidth(i+1,width));
+  sh.setFrozenRows(2);
+  sh.setHiddenGridlines(true);
+  sh.setTabColor("#0A796C");
+  const ranges = indices => sh.getRangeList(indices.map(i=>"A"+i+":G"+i));
+  for(const i of [1,...bands,...notes,...empty]) sh.getRange(i,1,1,7).merge().setHorizontalAlignment("left");
+  ranges(bands).setBackground("#143F6C").setFontColor("#FFFFFF").setFontWeight("bold").setFontSize(11);
+  ranges(headings).setBackground("#DAEFEA").setFontColor("#134E46").setFontWeight("bold");
+  ranges(notes).setBackground("#EFF5FC").setFontColor("#2C5076");
+  if(empty.length) ranges(empty).setFontColor("#536B82").setFontStyle("italic");
+  sh.getRange("A1:G1").setBackground("#092C51").setFontSize(16).setFontWeight("bold").setFontColor("#FFFFFF");
+  sh.setRowHeight(1,48);
+  sh.getRange(5,1,1,7).setFontWeight("bold").setBackground("#FFF1C6");
+  for (const [start,size,pattern] of formats)
+    sh.getRange(start,1,size,7).setNumberFormats(Array(size).fill(pattern));
+  if(comments.length) sh.autoResizeRows(length-comments.length+1,comments.length);
+  return {rows:length,unmatched:data.unmatched.length,completed:data.completed,gid:sh.getSheetId()};
+}
+
+function updateHq_(ss) {
+  const ext = SpreadsheetApp.openById(CONFIG.SCHEDULE_SPREADSHEET_ID);
+  const attendance = testRows_(ext.getSheetByName(ANAK_SHEET_NAME),21);
+  const sessions = readSessionRows().rows.filter(x=>isSessionStarted(x.v[3],x.v[4])).map(x=>({
+    iso:x.iso,slot:x.v[0],branch:x.v[1],label:x.v[5],students:x.students
+  }));
+  const data=hqMetrics_(sessions,testReadStudents(ss),attendance,
+    testRows_(ss.getSheetByName(testResultSheetName()),17),testRows_(feedbackSheet_(ss),22));
+  return renderHq_(ss,data);
 }
