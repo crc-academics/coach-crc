@@ -42,11 +42,13 @@ function npsRekapSheet_(ss) {
   const cols = ["D", "E", "F", "G", "H"];
   const rows = NPS_MATERI.map((m, i) => {
     const r = i + 2;
-    return [m, `=COUNTIF(${q}$C:$C,$A${r})`].concat(cols.map(c => `=IFERROR(ROUND(AVERAGEIF(${q}$C:$C,$A${r},${q}$${c}:$${c}),2),"-")`));
+    return [`=COUNTIF(${q}$C:$C,$A${r})`].concat(cols.map(c => `=IFERROR(ROUND(AVERAGEIF(${q}$C:$C,$A${r},${q}$${c}:$${c}),2),"-")`));
   });
-  const all = ["Semua robot", `=COUNTA(${q}$C$2:$C)`].concat(cols.map(c => `=IFERROR(ROUND(AVERAGE(${q}$${c}$2:$${c}),2),"-")`));
-  sh.getRange(2, 1, rows.length, head.length).setFormulas(rows);
-  sh.getRange(rows.length + 2, 1, 1, head.length).setFormulas([all]).setFontWeight("bold");
+  const all = [`=COUNTA(${q}$C$2:$C)`].concat(cols.map(c => `=IFERROR(ROUND(AVERAGE(${q}$${c}$2:$${c}),2),"-")`));
+  sh.getRange(2, 1, rows.length + 1, 1).setValues(NPS_MATERI.map(m => [m]).concat([["Semua robot"]]));
+  sh.getRange(2, 2, rows.length, head.length - 1).setFormulas(rows);
+  sh.getRange(rows.length + 2, 2, 1, head.length - 1).setFormulas([all]);
+  sh.getRange(rows.length + 2, 1, 1, head.length).setFontWeight("bold");
   sh.setFrozenRows(1);
   sh.setColumnWidths(1, head.length, 150);
   return sh;
