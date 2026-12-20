@@ -267,18 +267,58 @@
     @media (hover: none) { .kbd { display: none; } }
     @media (min-width: 701px) and (max-width: 1000px) { .opts.img { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
-    #vFeedback { max-width: 720px; margin: auto; }
-    #feedbackForm h3 { margin: 28px 0 8px; font-size: 1.25rem; }
-    #feedbackForm p { margin-top: 10px; }
-    #feedbackForm fieldset, #feedbackForm .note { display:block; border:0; min-width:0; padding:0; margin:20px 0; }
-    #feedbackForm legend, #feedbackForm .note { font-weight: 700; line-height:1.45; }
-    #feedbackForm textarea { display:block; width:100%; padding:12px; border:2px solid #6682a4; border-radius:12px; margin-top:8px; font:inherit; font-weight:400; }
-    #feedbackForm .choice { display:flex; align-items:center; gap:12px; min-height:46px; cursor:pointer; }
-    #feedbackForm input { width:20px; height:20px; flex:none; accent-color:#144A8C; }
-    .starRow { display:flex; max-width:300px; margin-top:4px; }
-    .starRow button { flex:1; padding:0; min-width:0; min-height:50px; font:36px/1 sans-serif; border:0; background:transparent; color:#ffbb12; -webkit-text-stroke:1px #925309; }
-    .starRow .empty { color:white; -webkit-text-stroke:1px #475569; }
-    .starRow button[aria-pressed=true] { box-shadow:inset 0 -3px #144A8C; }
+    #vFeedback {max-width:520px;margin:auto;color:#103566;font:16px/1.38 "Avenir Next",system-ui,sans-serif}
+    #vFeedback button {font:inherit;font-weight:700;color:inherit}
+    #vFeedback h2 {font-family:inherit}
+    #vFeedback #fbTitle:focus {outline:none}
+    #doneBot {font-size:48px}
+    .confetti {position:fixed;top:26%;left:50%;height:12px;width:7px;pointer-events:none;opacity:0;z-index:20}
+    body:has(#vFeedback.active) .page {max-width:520px}
+    body:has(#vFeedback.active) .clock {display:none}
+    body:has(#vFeedback.active) .brand-bar {margin-bottom:12px;padding:6px 12px;min-height:0}
+    body:has(#vFeedback.active) .brand-title small {display:none}
+    body:has(#vFeedback.active) .bg-deco {display:none}
+    body:has(#vFeedback.active) {background:#eaf4fe radial-gradient(#bdd8ed .9px,transparent 1px) 0 0/17px 17px}
+    #vFeedback nav, #vFeedback .stars, #vFeedback .scale {display:flex;align-items:center;justify-content:space-between}
+    #vFeedback textarea {display:block;width:100%;border:2px solid #bfd3ed;border-radius:14px;padding:10px;margin-top:10px;font:inherit;resize:vertical}
+    #vFeedback #warn {color:#a13911;font-weight:700}
+    #vFeedback form p:not(:empty) {margin:9px 0;font-size:14px}
+    #vFeedback article {border:2px solid #123c73;border-radius:24px;overflow:hidden;box-shadow:0 5px #123c73;background:white}
+    #vFeedback .hero {background:#123f80;color:white;padding:17px 20px 20px;position:relative}
+    #vFeedback h1 {color:white;max-width:calc(100% - 45px);font-size:clamp(21px,6vw,29px);line-height:1.14;margin:7px 0 0;font-weight:800;letter-spacing:-.6px}
+    #vFeedback .hero small {display:block;color:#ffe176;font-weight:700;font-size:13px}
+    #vFeedback #bot {font-size:44px;position:absolute;right:18px;top:14px;transform-origin:50% 80%}
+    #vFeedback #meter {display:flex;gap:6px;margin-top:17px}
+    #vFeedback #meter i {flex:1;height:6px;background:#4970a4;border-radius:9px}
+    #vFeedback #meter .on {background:#ffce39}
+    #vFeedback form {padding:0 19px 18px}
+    #vFeedback h2 {font-size:17px;line-height:1.35;margin:0;font-weight:700;letter-spacing:-.25px}
+    #vFeedback section {padding:18px 0}
+    #vFeedback section+section {border-top:1px solid #dbe4ed}
+    #vFeedback button {background:none;border:0;padding:0;min-height:45px}
+    #vFeedback button:focus-visible, #vFeedback select:focus-visible, #vFeedback textarea:focus-visible {outline:3px solid #1170d0;outline-offset:2px}
+    #vFeedback .stars {margin:8px 0 2px;justify-content:flex-start}
+    #vFeedback .stars button {font:38px/1 system-ui;flex:1;color:#ffc631;-webkit-text-stroke:1.1px #975305}
+    #vFeedback .stars button.off {color:white;-webkit-text-stroke:1.1px #8d9fb9}
+    #vFeedback .face {width:46px;font-size:32px;text-align:right}
+    #vFeedback .scale {font-weight:600;color:#516781;font-size:12px;margin-right:46px}
+    #vFeedback .options {display:grid;gap:10px;margin-top:12px}
+    #vFeedback .four {grid-template-columns:1fr 1fr}
+    #vFeedback .options button {display:flex;align-items:center;gap:12px;border:2px solid #d5e1ef;border-radius:15px;padding:9px 12px;font-size:15px;text-align:left;background:#f8fbff;line-height:1.28}
+    #vFeedback .options span {font-size:27px;line-height:1.2}
+    #vFeedback .four button {flex-direction:column;gap:5px;text-align:center}
+    #vFeedback .four span {font-size:34px}
+    #vFeedback .options button[aria-pressed=true] {border-color:#10754c;color:#0c5b3e;background:#ddf8e9;box-shadow:0 2px #10754c}
+    #vFeedback nav {gap:10px;margin-top:7px}
+    #vFeedback nav button {background:#edf4fb;border-radius:14px;padding:11px 16px;min-height:48px}
+    #vFeedback #next {background:#ffce3c;box-shadow:0 3px #be7900;flex:auto;font-size:17px;color:#0b315e}
+    @media(max-width:360px){
+    #vFeedback form {padding:0 14px 15px}
+    #vFeedback section {padding:14px 0}
+    #vFeedback .hero {padding:15px}
+    #vFeedback .options button {font-size:14px;padding:8px}
+    #vFeedback .stars button {font-size:33px}}
+
   </style>
 </head>
 <body>
@@ -390,11 +430,25 @@
     </section>
 
     <section id="vFeedback" class="view" aria-label="Cerita tentang kelas">
-      <div class="box green"><form id="feedbackForm" class="inner"></form></div>
+      <article>
+        <div class="hero">
+          <small id="fbStep"></small>
+          <h1 id="fbTitle" tabindex="-1"></h1>
+          <span id="bot" aria-hidden="true">🤖</span>
+          <div id="meter" aria-hidden="true"></div>
+        </div>
+        <form id="feedbackForm">
+          <div id="questions"></div>
+          <p role="alert" id="warn"></p>
+          <nav><button id="back" type="button" aria-label="Kembali">←</button><button id="next" type="submit"></button></nav>
+        </form>
+      </article>
+      <p style="text-align:center;margin:16px 0;font-size:14px">Post-test kamu sudah tersimpan. Ceritamu nggak memengaruhi nilai.</p>
     </section>
     <section id="vDone" class="view" aria-label="Hasil tes">
       <div class="box green result">
         <div class="inner">
+          <div id="doneBot" aria-hidden="true" hidden>🤖</div>
           <span class="pill pill-live" id="dTes">Tes selesai</span>
           <h2 id="dTitle" style="margin-top:10px">Terima kasih!</h2>
           <div class="score" id="dScore" hidden></div>
@@ -723,79 +777,252 @@
     function go(i) { if (i >= 0 && i < state.questions.length) { state.cur = i; renderQ(); } }
 
     const feedbackKey = "crc-feedback-" + MATERI + (DEMO ? "-demo" : "");
-    function openFeedback(attempt) {
-      state.attempt = attempt;
-      try { sessionStorage.setItem(feedbackKey, JSON.stringify({attempt,score:$("dScore").innerText, title:$("dTitle").textContent})); } catch (_) {}
-      const day2 = MATERI.endsWith("2");
-      const form = $("feedbackForm");
-      const ratings = [
-        "Seberapa nyaman kamu belajar bareng Coach hari ini?",
-        "Seberapa mudah kamu memahami penjelasan Coach?",
-        "Seberapa seru belajar bareng Coach hari ini?",
-        "Seberapa nyaman kamu bertanya saat belum mengerti?",
-        "Seberapa sabar Coach saat membantu kamu?",
-        "Seberapa seru kegiatan merakit dan coding robot hari ini?",
-        "Seberapa pengin kamu ikut kelas Code & Robo Champs lagi?",
-        "Seberapa pengin kamu mengajak teman ikut kelas ini?"
-      ];
-      const stars = Array(day2 ? 8 : 6).fill(null);
-      function rating(i) {
-        return `<fieldset><legend>${i < 6 ? i+1 : i+5}. ${ratings[i]}</legend>
-          <div class="starRow">${[1,2,3,4,5].map(n => `<button type="button" data-index="${i}" data-star="${n}" aria-label="${n} bintang" aria-pressed="false">★</button>`).join("")}</div></fieldset>`;
+    function celebrateFeedback() {
+      const bot = $("doneBot");
+      bot.hidden = false;
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches || !bot.animate) return;
+      bot.animate(
+        [
+          { transform: "translateY(0)" },
+          { transform: "translateY(-20px) rotate(10deg)" },
+          { transform: "translateY(0)" },
+        ],
+        { duration: 540, easing: "ease-in-out" },
+      );
+      const colors = ["#ffc531", "#1b77cc", "#249454", "#f16a38"];
+      for (let i = 0; i < 26; i++) {
+        const piece = document.createElement("i");
+        piece.className = "confetti";
+        piece.style.background = colors[i % 4];
+        document.body.append(piece);
+        const x = (Math.random() - 0.5) * Math.min(650, innerWidth);
+        const animation = piece.animate(
+          [
+            { transform: "translate(0,0)", opacity: 1 },
+            {
+              transform: "translate(" + x * 0.65 + "px,-" + (60 + Math.random() * 110) + "px) rotate(200deg)",
+              offset: 0.38,
+            },
+            { transform: "translate(" + x + "px,240px) rotate(640deg)", opacity: 0 },
+          ],
+          { duration: 950 + Math.random() * 450, delay: i * 7 },
+        );
+        animation.onfinish = animation.oncancel = () => piece.remove();
       }
-      function choice(key, title, items) {
-        return `<fieldset><legend>${title}</legend>${items.map(([value,text]) =>
-          `<label class="choice"><input required type="radio" name="${key}" value="${value}">${text}</label>`).join("")}</fieldset>`;
+    }
+
+    function openFeedback(attempt) {
+      const day2 = MATERI.endsWith("2");
+      const count = day2 ? 5 : 4;
+      const form = $("feedbackForm");
+      const draft = {
+        attempt,
+        score: $("dScore").textContent,
+        title: $("dTitle").textContent,
+        step: 0,
+        stars: Array(day2 ? 8 : 6).fill(null),
+        difficulty: "",
+        practice: "",
+        message: "",
+        idea: "",
+      };
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(feedbackKey));
+        if (saved?.attempt === attempt && saved.stars?.length === draft.stars.length) Object.assign(draft, saved);
+      } catch (_) {}
+      function save() {
+        try {
+          sessionStorage.setItem(feedbackKey, JSON.stringify(draft));
+        } catch (_) {}
+      }
+      const faces = ["😞", "🙁", "😐", "🙂", "😄"];
+      const headings = [
+        "Tentang Coach",
+        "Saat belajar",
+        "Giliranmu cerita",
+        "Pesan buat Coach",
+        "Kelas berikutnya",
+      ];
+      const prompts = [
+        ["Seberapa nyaman kamu belajar bareng Coach?", "Nggak nyaman", "Nyaman banget"],
+        ["Seberapa mudah kamu memahami penjelasan Coach?", "Susah banget", "Mudah banget"],
+        ["Seberapa seru belajar bareng Coach?", "Nggak seru", "Seru banget"],
+        ["Seberapa nyaman kamu bertanya saat belum mengerti?", "Nggak nyaman", "Nyaman banget"],
+        ["Seberapa sabar Coach saat membantu kamu?", "Kurang sabar", "Sabar banget"],
+        ["Seberapa seru merakit dan coding robot hari ini?", "Nggak seru", "Seru banget"],
+        ["Seberapa pengin kamu ikut kelas ini lagi?", "Nggak pengin", "Pengin banget"],
+        ["Seberapa pengin kamu mengajak teman ikut kelas ini?", "Nggak pengin", "Pengin banget"],
+      ];
+      function rating(i) {
+        const [question, low, high] = prompts[i];
+        const value = draft.stars[i] ?? 5;
+        return `<section><h2>${question}</h2>
+          <div class="stars" role="group" aria-label="${question}" data-rate="${i}">
+            ${[1, 2, 3, 4, 5].map((n) => `<button type="button" aria-label="${n} bintang" data-star="${n}" class="${n > value ? "off" : ""}" aria-pressed="${draft.stars[i] === n}">★</button>`).join("")}
+            <span class="face" aria-hidden="true">${faces[value - 1]}</span>
+          </div><div class="scale"><span>${low}</span><span>${high}</span></div></section>`;
+      }
+      function choices(key, question, items) {
+        return `<section><h2>${question}</h2>
+          <div class="options ${items.length === 4 ? "four" : ""}" role="group" aria-label="${question}" data-key="${key}">
+            ${items.map(([icon, value, label]) => `<button type="button" data-choice="${value}" aria-pressed="${value === draft[key]}"><span aria-hidden="true">${icon}</span>${label || value}</button>`).join("")}
+          </div></section>`;
       }
       function note(key, title) {
-        return `<label class="note">${title} <small>(boleh kosong)</small><textarea maxlength="500" name="${key}" rows="2"></textarea></label>`;
+        return `<section><h2><label for="fb-${key}">${title}</label></h2><textarea name="${key}" id="fb-${key}" rows="3" maxlength="500"></textarea></section>`;
       }
-      form.innerHTML = `<h2 tabindex="-1">Gimana kelas hari ini?</h2>
-        <p>Jawaban post-test kamu sudah tersimpan. Ceritamu di sini nggak memengaruhi nilai.</p>
-        <p>Ketuk bintang untuk memberi nilai. Satu artinya paling rendah, lima paling tinggi.</p>
-        <h3>Tentang Coach</h3>${[0,1,2,3,4].map(rating).join("")}
-        <h3>Kegiatan hari ini</h3>${rating(5)}
-        ${choice("difficulty","7. Menurut kamu, tantangan hari ini gimana?",[["Terlalu mudah","Terlalu mudah"],["Pas","Pas buat aku"],["Agak sulit","Agak sulit"],["Sulit banget","Sulit banget"]])}
-        ${choice("practice","8. Hari ini kamu kebagian mencoba robotnya sendiri, nggak?",[["Belum","Belum, aku lebih banyak melihat teman."],["Sebentar","Sudah, tapi cuma sebentar."],["Cukup","Sudah, waktunya cukup buat aku."]])}
-        ${note("message",day2 ? "9. Setelah dua kali belajar bareng, ada pesan untuk Coach kamu?" : "9. Ada yang mau kamu sampaikan ke Coach untuk pertemuan berikutnya?")}
-        ${note("idea",day2 ? "10. Kalau ikut kelas Code & Robo Champs lagi, kamu pengin bikin apa?" : "10. Di pertemuan berikutnya, kamu pengin belajar atau mencoba apa lagi?")}
-        ${day2 ? rating(6)+rating(7) : ""}
-        <p class="err" role="alert" id="feedbackErr" hidden></p>
-        <button type="submit" class="btn btn-green btn-wide">Kirim dan selesai</button>`;
-      form.onclick = e => {
-        const b = e.target.closest("[data-star]");
-        if (!b) return;
-        const n = Number(b.dataset.star);
-        stars[Number(b.dataset.index)] = n;
-        b.parentElement.querySelectorAll("button").forEach((el,i) => {
-          el.classList.toggle("empty", i >= n);
-          el.setAttribute("aria-pressed", String(i+1 === n));
-        });
+      const motion = (el, frames, duration) => {
+        if (el.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+          el.animate(frames, { duration, easing: "ease-out" });
       };
-      form.onsubmit = async e => {
-        e.preventDefault();
-        const button = form.querySelector('[type="submit"]');
-        if (button.disabled) return;
-        const body = {action:"submitFeedback", attempt, stars, ...Object.fromEntries(new FormData(form))};
-        button.disabled = true;
-        button.textContent = "Mengirim…";
-        try {
-          const reply = await post(body);
-          if (!reply.ok) throw new Error(reply.message);
-          try { sessionStorage.removeItem(feedbackKey); } catch (_) {}
-          form.replaceChildren();
-          $("dTes").textContent = "Post-test selesai";
-          $("dSub").textContent = "Jawaban dan ceritamu sudah tersimpan.";
-          view("vDone");
-        } catch (err) {
-          $("feedbackErr").hidden = false;
-          $("feedbackErr").textContent = "Ceritamu belum terkirim. Post-test sudah tersimpan. Coba kirim lagi.";
-          button.textContent = "Kirim lagi";
-          button.disabled = false;
+      const pop = (el) =>
+        motion(
+          el,
+          [{ transform: "scale(.87)" }, { transform: "scale(1.17) rotate(-5deg)" }, { transform: "scale(1)" }],
+          310,
+        );
+      function draw() {
+        const step = draft.step;
+        $("fbStep").textContent = (day2 ? "Day 2" : "Day 1") + " · " + (step + 1) + " dari " + count;
+        $("fbTitle").textContent = headings[step];
+        $("meter").innerHTML = Array.from(
+          { length: count },
+          (_, i) => '<i class="' + (i <= step ? "on" : "") + '"></i>',
+        ).join("");
+        $("warn").textContent = "";
+        $("back").hidden = step === 0;
+        $("next").textContent = step === count - 1 ? "Kirim dan selesai" : "Lanjut  →";
+        let html;
+        if (step < 2) html = [0, 1, 2].map((i) => rating(i + step * 3)).join("");
+        else if (step === 2)
+          html =
+            choices("difficulty", "Gimana tantangan hari ini?", [
+              ["😴", "Terlalu mudah"],
+              ["😄", "Pas", "Pas buat aku"],
+              ["🤔", "Agak sulit"],
+              ["😵‍💫", "Sulit banget"],
+            ]) +
+            choices("practice", "Kamu kebagian mencoba robotnya sendiri, nggak?", [
+              ["👀", "Belum", "Belum, aku lebih banyak melihat teman."],
+              ["🤏", "Sebentar", "Sudah, tapi cuma sebentar."],
+              ["🙌", "Cukup", "Sudah, waktunya cukup buat aku."],
+            ]);
+        else if (step === 3)
+          html =
+            "<p>Dua pertanyaan ini boleh kamu lewati.</p>" +
+            note(
+              "message",
+              day2
+                ? "Setelah dua kali belajar bareng, ada pesan untuk Coach?"
+                : "Ada pesan untuk Coach sebelum kita ketemu lagi?",
+            ) +
+            note(
+              "idea",
+              day2
+                ? "Kalau ikut kelas Code & Robo Champs lagi, kamu pengin bikin apa?"
+                : "Di pertemuan berikutnya, kamu pengin mencoba apa lagi?",
+            );
+        else html = rating(6) + rating(7);
+        $("questions").innerHTML = html;
+        form.querySelectorAll("textarea").forEach((t) => {
+          t.value = draft[t.name];
+          t.oninput = () => {
+            draft[t.name] = t.value;
+            save();
+          };
+        });
+        save();
+        $("fbTitle").focus({ preventScroll: true });
+        window.scrollTo(0, 0);
+        motion(
+          $("questions"),
+          [
+            { opacity: 0, transform: "translateX(14px)" },
+            { opacity: 1, transform: "translateX(0)" },
+          ],
+          210,
+        );
+        motion(
+          $("bot"),
+          [
+            { transform: "rotate(-10deg)" },
+            { transform: "translateY(-7px) rotate(9deg)" },
+            { transform: "rotate(0)" },
+          ],
+          450,
+        );
+      }
+      $("questions").onclick = (e) => {
+        const b = e.target.closest("button");
+        if (!b || $("next").disabled) return;
+        const row = b.parentElement;
+        row.querySelectorAll("button").forEach((el) => el.setAttribute("aria-pressed", el === b));
+        if (b.dataset.star) {
+          const n = Number(b.dataset.star);
+          draft.stars[row.dataset.rate] = n;
+          row.querySelectorAll("button").forEach((el, i) => el.classList.toggle("off", i >= n));
+          const face = row.querySelector(".face");
+          face.textContent = faces[n - 1];
+          pop(face);
+          pop(b);
+        } else {
+          draft[row.dataset.key] = b.dataset.choice;
+          pop(b.querySelector("span"));
+          $("warn").textContent = "";
+        }
+        save();
+      };
+      $("back").onclick = () => {
+        if (draft.step > 0) {
+          draft.step--;
+          draw();
         }
       };
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        if ($("next").disabled) return;
+        if (draft.step === 2 && (!draft.difficulty || !draft.practice)) {
+          $("warn").textContent = "Pilih satu jawaban untuk tiap pertanyaan dulu, ya.";
+          return;
+        }
+        if (draft.step < count - 1) {
+          draft.step++;
+          draw();
+          return;
+        }
+        const { stars, difficulty, practice, message, idea } = draft;
+        const controls = form.querySelectorAll("button,textarea");
+        controls.forEach((el) => (el.disabled = true));
+        $("next").textContent = "Mengirim…";
+        try {
+          const reply = await post({
+            action: "submitFeedback",
+            attempt,
+            stars,
+            difficulty,
+            practice,
+            message,
+            idea,
+          });
+          if (!reply.ok) throw new Error(reply.message);
+        } catch (err) {
+          $("warn").textContent = "Post-test sudah tersimpan. Ceritamu belum terkirim. Coba kirim lagi.";
+          $("next").textContent = "Kirim lagi";
+          return;
+        } finally {
+          controls.forEach((el) => (el.disabled = false));
+        }
+        try {
+          sessionStorage.removeItem(feedbackKey);
+        } catch (_) {}
+        $("questions").replaceChildren();
+        $("dTes").textContent = "Post-test selesai";
+        $("dSub").textContent = "Jawaban dan ceritamu sudah tersimpan.";
+        view("vDone");
+        celebrateFeedback();
+      };
       view("vFeedback");
-      form.querySelector("h2").focus();
+      draw();
     }
 
     async function finish(auto) {
