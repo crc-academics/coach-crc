@@ -171,14 +171,18 @@ function installSyncTrigger() {
     .onEdit().create();
 }
 
-// Installable onEdit untuk SSOT 4. Hanya kolom isian SA (A-G, baris data) yang memicu sync.
+// Installable onEdit untuk SSOT 4. Perubahan jadwal dan coach memperbarui pilihan. Data siswa dan absen cukup disalin.
 // Tulisan dari script tidak memicu trigger ini, jadi tidak ada loop.
 function onScheduleSheetEdit(e) {
   try {
     if (!e || !e.range) return;
     const sh = e.range.getSheet();
     if (sh.getSheetId() !== CONFIG.SCHEDULE_TAB_GID && sh.getName() !== CONFIG.SCHEDULE_TAB) return;
-    if (e.range.getLastRow() <= CONFIG.HP_TABLE_HEADER_ROW || e.range.getColumn() > 7) return;
+    if (e.range.getLastRow() <= CONFIG.HP_TABLE_HEADER_ROW) return;
+    if (e.range.getColumn() > 10) {
+      mirrorClassData_(SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID));
+      return;
+    }
     const lock = LockService.getScriptLock();
     if (!lock.tryLock(25000)) return;
     try { syncExternalData(); } finally { lock.releaseLock(); }
@@ -1514,6 +1518,50 @@ function readCoachFinalMap() {
   return map;
 }
 
+function mirrorClassData_(ss) {
+  const dest = ss.getSheetByName("[Dec-26] - Class Data");
+  const src = readHpTableRowsDetailed();
+  if (!dest || !src.rows.length) throw new Error("Sumber atau tujuan Class Data tidak tersedia.");
+  const head = dest.getRange(2, 1, 1, 20).getDisplayValues()[0];
+  if (head[0] !== "Kode Sesi" || head[10] !== "Status Kehadiran" || head[19] !== "Timestamp Submit")
+    throw new Error("Header Class Data berubah.");
+  const range = src.sheet.getRange(src.startR, 1, src.total, 30);
+  const values = range.getDisplayValues();
+  const photos = src.sheet.getRange(src.startR, 27, src.total, 1).getFormulas();
+  const coaches = buildCoachIndex(ss.getSheetByName(CONFIG.COACH_DATA_SHEET_NAME)).byName;
+  const slots = new Map();
+  src.rows.forEach(function (x) {
+    const r = values[x.idx], s = x.slot;
+    if (slots.has(s.slotId) || r[10] !== s.slotId) throw new Error("Periksa Slot ID " + s.slotId);
+    const name = coachNameFromCell(r[9]);
+    const phone = (r[9].match(/\((\+?\d+)\)/) || [])[1] || (coaches[name.toLowerCase()] || {}).phone;
+    const approved = r[8].split("\n").map(coachNameFromCell).filter(Boolean).join(", ");
+    const row = [s.slotId, s.branch, s.week, s.dayDate, s.time, s.materi, r[7] || "-", approved || "-", name,
+      name && phone ? "'" + normalizeWaNumber(phone) : ""].concat(r.slice(20, 30), r.slice(14, 20))
+      .map(function (v) { return /^=/.test(v) ? "'" + v : v; });
+    const link = photos[x.idx][0].match(/^=HYPERLINK\("(https:\/\/drive\.google\.com\/[^"]+)"/i);
+    if (link) row[16] = link[1];
+    slots.set(s.slotId, row);
+  });
+  const output = [];
+  const count = dest.getLastRow() - 2;
+  if (count > 0) dest.getRange(3, 1, count, 20).getDisplayValues().forEach(function (old) {
+    const row = slots.get(old[0]);
+    if (!row || (old[11] && !row[11])) throw new Error("Periksa data lama " + old[0]);
+    output.push(row);
+    slots.delete(old[0]);
+  });
+  slots.forEach(function (row) { output.push(row); });
+  if (dest.getMaxColumns() < 26) dest.insertColumnsAfter(20, 6);
+  if (dest.getMaxRows() < output.length + 2) dest.insertRowsAfter(dest.getMaxRows(), output.length + 2 - dest.getMaxRows());
+  const students = dest.getRange(2, 21, 1, 6);
+  const headers = ["Student 1","Student 2","Student 3","Student 4","Student 5","Student 6"];
+  if (students.isBlank() && dest.getRange(3, 21, output.length, 6).isBlank()) students.setValues([headers]);
+  if (students.getDisplayValues()[0].join("|") !== headers.join("|")) throw new Error("Periksa kolom U–Z.");
+  dest.getRange(3, 1, output.length, 26).setValues(output);
+  return output.length;
+}
+
 // Mengisi kolom H (Coach Tersedia) dan I (Coach Lolos Training) di tab [DEC26]Class-Session.
 // Kolom A-G dan K diisi SA, kolom J (Coach Final) diisi HQ. Fungsi ini tidak menimpa ketiganya,
 // kecuali Day 2 yang kosong disalin dari Coach Final Day 1 pada sesi yang sama.
@@ -1552,7 +1600,7 @@ function writeCoachesToSchedule(coachSheet) {
     const slotKey = function (r) { return r.slot.branch + "|" + r.week + "|" + r.track; };
     const finalByKeyDay = {};
     rows.forEach(function (r) { if (r.vals[9]) finalByKeyDay[slotKey(r) + "|" + r.day] = r.vals[9]; });
-    const approvedNamesByRow = [];
+    const choicesByRow = [];
     rows.forEach(function (r) {
       const materi = r.track + " Day " + r.day;
       const baseId = r.slot.slotId.replace(/-X\d+$/, "");
@@ -1562,7 +1610,7 @@ function writeCoachesToSchedule(coachSheet) {
       const approved = avail.filter(function (c) { return c.validasi[materi] === "oke"; });
       r.vals[7] = avail.map(function (c) { return c.name; }).join(", ");
       r.vals[8] = approved.map(function (c) { return formatCoachLine(c, waByEmail); }).join("\n");
-      approvedNamesByRow.push(approved.map(function (c) { return c.name; }));
+      choicesByRow.push(avail.map(function (c) { return formatCoachLine(c, waByEmail); }));
       if (!r.vals[9] && r.day === 2 && finalByKeyDay[slotKey(r) + "|1"]) {
         r.vals[9] = finalByKeyDay[slotKey(r) + "|1"];
       }
@@ -1616,11 +1664,13 @@ function writeCoachesToSchedule(coachSheet) {
         prevWeek = r.week;
       }
       const jCell = table.getRange(startR + r.idx, 10);
-      const names = approvedNamesByRow[i] || [];
+      const names = choicesByRow[i] || [];
       if (names.length) jCell.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(names, true).setAllowInvalid(true).build());
       else jCell.clearDataValidations();
     });
     result.tableRows = rows.length;
+    SpreadsheetApp.flush();
+    result.mirrored = mirrorClassData_(coachSheet.getParent());
 
     rows.forEach(function (r) {
       const name = coachNameFromCell(r.vals[9]);
@@ -1743,7 +1793,7 @@ function handleSubmitAbsen(ss, body) {
   ensureAbsenColumns(classSheet);
   classSheet.getRange(rowIdx, ABSEN_COL_START, 1, ABSEN_HEADERS.length).setValues([[
     status, todayWibIso(), (start && end) ? start + " - " + end : (row[4] || "-"), info.name, info.email,
-    "-", "", "Oke", catatan, nowWib
+    "-", "", info.validasi[materi] === "oke" ? "Oke" : (info.validasi[materi] || "belum"), catatan, nowWib
   ]]);
   classSheet.getRange(rowIdx, ABSEN_COL_START + 6).setFormula(makePhotoFormula(photoUrl));
 
@@ -1752,6 +1802,7 @@ function handleSubmitAbsen(ss, body) {
     fotoRobot: anakCheck.fotoRobot || "", fotoRobotSlide: anakCheck.fotoRobotSlide || ""
   }, anakCheck.items);
 
+  try { SpreadsheetApp.flush(); mirrorClassData_(ss); } catch (err) { console.error("Class Data: " + err); }
   if (anakSaved && /day 2$/i.test(materi)) scheduleReportCards(30000);
 
   return {
