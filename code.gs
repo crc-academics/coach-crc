@@ -179,12 +179,14 @@ function onScheduleSheetEdit(e) {
     const sh = e.range.getSheet();
     if (sh.getName() === ANAK_SHEET_NAME) {
       ensureStudentOptionsSheet(sh.getParent());
+      queueHqRefresh_();
       return;
     }
     if (sh.getSheetId() !== CONFIG.SCHEDULE_TAB_GID && sh.getName() !== CONFIG.SCHEDULE_TAB) return;
     if (e.range.getLastRow() <= CONFIG.HP_TABLE_HEADER_ROW) return;
     if (e.range.getColumn() > 10) {
       mirrorClassData_(SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID));
+      queueHqRefresh_();
       return;
     }
     const lock = LockService.getScriptLock();
@@ -236,7 +238,9 @@ function syncExternalData() {
   const hq = {};
   try { ensureStudentOptionsSheet(SpreadsheetApp.openById(CONFIG.SCHEDULE_SPREADSHEET_ID)); }
   catch (err) { hq.optionsError = err.message; console.error(err); }
-  try { hq.dashboard = updateHq_(ss); }
+  try { hq.autoRefresh = ensureHqChangeTrigger_(ss); }
+  catch (err) { hq.triggerError = err.message; console.error(err); }
+  try { hq.dashboard = refreshHqLocked_(ss); }
   catch (err) { hq.dashboardError = err.message; console.error(err); }
   return {
     ok: true,
@@ -1099,10 +1103,11 @@ function doPost(e) {
 
     if (action === "submitAvailability") return jsonResponse(handleSubmitAvailability(ss, body));
     if (action === "submitTraining") return jsonResponse(handleSubmitTraining(ss, body));
-    if (action === "submitFeedback") return jsonResponse(submitFeedback_(ss, body));
-    if (action === "submitTest") return jsonResponse(handleSubmitTest(ss, body));
     if (action === "uploadAnakFoto") return jsonResponse(handleUploadAnakFoto(ss, body));
-    return jsonResponse(handleSubmitAbsen(ss, body));
+    const result = action === "submitFeedback" ? submitFeedback_(ss, body)
+      : action === "submitTest" ? handleSubmitTest(ss, body) : handleSubmitAbsen(ss, body);
+    if (result.ok) queueHqRefresh_();
+    return jsonResponse(result);
   } catch (err) {
     return jsonResponse({ ok: false, message: "Server error: " + (err && err.message ? err.message : String(err)) });
   } finally {

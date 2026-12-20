@@ -397,6 +397,7 @@ function hqMetrics_(sessions, students, attendance, tests, feedback) {
   }
   const unmatched = [];
   for (const r of tests) {
+    if (!r[5] && !r[6]) continue;
     const label = testMateriLabel(r[4]);
     const e = match.get(r[15] && r[16] ? JSON.stringify([r[15],r[16]]) : testKey_(r[1],r[3],label,r[15]||r[6]));
     if (!e || !["pre","post"].includes(r[5])) unmatched.push(r);
@@ -521,6 +522,54 @@ function updateHq_(ss) {
     iso:x.iso,slot:x.v[0],branch:x.v[1],label:x.v[5],students:x.students
   }));
   const data=hqMetrics_(sessions,testReadStudents(ss),attendance,
-    testRows_(ss.getSheetByName(testResultSheetName()),17),testRows_(feedbackSheet_(ss),22));
+    testRows_(ss.getSheetByName(testResultSheetName()),17),testRows_(feedbackSheet_(ss),22).filter(r=>r[0]));
   return renderHq_(ss,data);
+}
+
+function ensureHqChangeTrigger_(ss) {
+  const exists = ScriptApp.getProjectTriggers().some(t =>
+    t.getHandlerFunction() === "onHqDataChange" && t.getTriggerSourceId() === ss.getId());
+  if (!exists) ScriptApp.newTrigger("onHqDataChange").forSpreadsheet(ss).onChange().create();
+  return true;
+}
+
+function refreshHqLocked_(ss) {
+  const lock = LockService.getUserLock();
+  lock.waitLock(30000);
+  try {
+    const result = updateHq_(ss);
+    SpreadsheetApp.flush();
+    return result;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function onHqDataChange(event) {
+  if (!event || !event.source || event.source.getId() !== CONFIG.SPREADSHEET_ID) return;
+  if (!["EDIT","REMOVE_ROW","INSERT_ROW"].includes(event.changeType)) return;
+  if (event.changeType === "EDIT") {
+    const tab = event.source.getActiveSheet().getName();
+    if (![testResultSheetName(), testStudentSheetName(), "Feedback Siswa"].includes(tab)) return;
+  }
+  refreshHqLocked_(event.source);
+}
+
+// Gabungkan kiriman satu kelas agar pembaruan dashboard tidak menahan antrean tes.
+function queueHqRefresh_() {
+  try {
+    SpreadsheetApp.flush();
+    if (ScriptApp.getProjectTriggers().some(t=>t.getHandlerFunction()==="refreshHqAfterSubmit")) return;
+    ScriptApp.newTrigger("refreshHqAfterSubmit").timeBased().after(10000).create();
+  } catch (err) {
+    console.error("Dashboard HQ menunggu sinkronisasi berkala: " + err.message);
+  }
+}
+
+function refreshHqAfterSubmit(event) {
+  ScriptApp.getProjectTriggers().forEach(t=>{
+    if (t.getHandlerFunction()==="refreshHqAfterSubmit" && event && t.getUniqueId()===event.triggerUid)
+      ScriptApp.deleteTrigger(t);
+  });
+  return refreshHqLocked_(SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID));
 }

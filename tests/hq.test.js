@@ -36,3 +36,33 @@ test("HQ metrics count only matched session pairs and deliberate ratings",()=>{
   assert.equal(d.interest[1][4],"—");
   assert.equal(d.materials[1][4],4);
 });
+
+test("Deleted test rows are not counted as unmatched",()=>{
+  const result=ctx.hqMetrics_([],[],[],[Array(17).fill("")],[]);
+  assert.equal(result.unmatched.length,0);
+});
+test("Repeated submissions share a refresh, then a new batch can start",()=>{
+  const triggers=[];
+  const env={
+    SpreadsheetApp:{flush(){},openById:()=>({})},CONFIG:{SPREADSHEET_ID:"ss"},
+    ScriptApp:{
+      getProjectTriggers:()=>triggers.slice(),
+      newTrigger:name=>({timeBased(){return this},after(){return this},create(){triggers.push({getHandlerFunction:()=>name,getUniqueId:()=>"one"})}}),
+      deleteTrigger:t=>triggers.splice(triggers.indexOf(t),1)
+    }
+  };
+  vm.runInNewContext(fs.readFileSync(__dirname+"/../tes.gs","utf8"),env);
+  let updated=0;
+  env.refreshHqLocked_=()=>updated++;
+  env.queueHqRefresh_();env.queueHqRefresh_();
+  assert.equal(triggers.length,1);
+  env.refreshHqAfterSubmit({triggerUid:"one"});
+  assert.equal(updated,1);
+  assert.equal(triggers.length,0);
+  env.queueHqRefresh_();
+  assert.equal(triggers.length,1);
+  const source={getId:()=>"ss"};
+  env.onHqDataChange({source,changeType:"REMOVE_ROW"});
+  env.onHqDataChange({source,changeType:"FORMAT"});
+  assert.equal(updated,2);
+});
