@@ -445,7 +445,7 @@
           <div id="meter" aria-hidden="true"></div>
         </div>
         <form id="feedbackForm">
-          <p id="ratingHint" hidden><strong id="ratingPrompt"></strong>Untuk 3 bintang, ketuk bintang ketiga dari kiri. Kalau dilewati, nilainya 5.</p>
+          <p id="ratingHint" hidden><strong id="ratingPrompt"></strong>Semua sudah terisi 5 bintang. Ketuk bintang untuk mengubah nilai. Kalau sudah pas, kamu bisa langsung lanjut.</p>
           <div id="questions"></div>
           <p role="alert" id="warn"></p>
           <nav><button id="back" type="button" aria-label="Kembali">←</button><button id="next" type="submit"></button></nav>
@@ -863,10 +863,10 @@
       ];
       function rating(i) {
         const [question, low, high] = prompts[i];
-        const value = draft.stars[i] ?? 0;
+        const value = draft.stars[i] ?? 5;
         return `<section><h2>${question}</h2>
           <div class="stars" role="group" aria-label="${question}" aria-describedby="ratingHint" data-rate="${i}">
-            ${[1, 2, 3, 4, 5].map((n) => `<button type="button" aria-label="${n} bintang" data-star="${n}" class="${n > value ? "off" : ""}" aria-pressed="${draft.stars[i] === n}">★</button>`).join("")}
+            ${[1, 2, 3, 4, 5].map((n) => `<button type="button" aria-label="${n} bintang" data-star="${n}" class="${n > value ? "off" : ""}" aria-pressed="${value === n}">★</button>`).join("")}
             <span class="choiceCount" aria-live="polite"><span class="face" aria-hidden="true">${faces[value - 1] || ""}</span><span class="number">${value ? value + "/5" : ""}</span></span>
           </div><div class="scale"><span>${low}</span><span>${high}</span></div></section>`;
       }
@@ -895,8 +895,8 @@
         $("fbTitle").textContent = headings[step];
         $("ratingHint").hidden = step === 2 || step === 3;
         $("ratingPrompt").textContent = step === 0
-          ? "Mau kasih Coach berapa bintang? Ketuk pilihanmu di tiap baris."
-          : "Pilih 1–5 bintang untuk tiap pertanyaan.";
+          ? "Mau kasih Coach berapa bintang?"
+          : "Berapa bintang pilihanmu?";
         $("meter").innerHTML = Array.from(
           { length: count },
           (_, i) => '<i class="' + (i <= step ? "on" : "") + '"></i>',
