@@ -1713,7 +1713,8 @@ function isSessionStarted(dayDate, time) {
 
 function listClassesForCoach(ss, emailLower) {
   const out = { ok: true, mine: [], substitute: [], all: [] };
-  const susulanMap = susulanBySlot();
+  const attendanceRows = [];
+  const susulanMap = susulanBySlot(attendanceRows);
   const coachSheet = ss.getSheetByName(CONFIG.COACH_DATA_SHEET_NAME);
   if (!coachSheet) return out;
   const info = buildCoachIndex(coachSheet).byEmail[emailLower];
@@ -1740,8 +1741,9 @@ function listClassesForCoach(ss, emailLower) {
     }
   });
   try {
-    attachTestStatus_(out.mine.concat(out.substitute), testRows_(ss.getSheetByName(testResultSheetName()),15),
-      new Set(testRows_(ss.getSheetByName("Feedback Siswa"),1).map(r => r[0])));
+    attachTestStatus_(out.mine.concat(out.substitute), testRows_(ss.getSheetByName(testResultSheetName()),17),
+      new Set(testRows_(ss.getSheetByName("Feedback Siswa"),1).map(r => r[0])),
+      studentIndex_(testReadStudents(ss)), attendanceRows);
   } catch (err) { console.error("Status tes: " + err); }
   return out;
 }
@@ -1903,15 +1905,17 @@ function validateAnakInput(anak, students, day2, sessionRows, slotId, fotoRobot,
 }
 
 // Nilai pre/post dari tab hasil tes (cocokkan nama + jalur Builder/Engineer; pre dari Day 1, post dari Day 2).
-function lookupPrePost(ss, nama, materi) {
+function lookupPrePost(ss, nama, materi, branch, slotId, identify) {
   const out = { pre: "", post: "" };
   const sh = ss.getSheetByName(testResultSheetName());
   if (!sh || sh.getLastRow() < 2) return out;
   const prefix = /engineer/i.test(materi) ? "ED" : "BD";
-  const vals = sh.getRange(2, 1, sh.getLastRow() - 1, 10).getDisplayValues();
+  const vals = testRows_(sh,17);
+  const id = identify(branch,nama);
   const key = nama.toLowerCase();
   vals.forEach(function (r) {
-    if (String(r[6]).trim().toLowerCase() !== key) return;
+    if (r[3] !== branch || (r[15] && id ? r[15] !== id : String(r[6]).trim().toLowerCase() !== key)) return;
+    if (r[16] && r[16].split("-")[1] !== slotId.split("-")[1]) return;
     const code = String(r[4]);
     if (code.indexOf(prefix) !== 0) return;
     if (r[5] === "pre" && (code === prefix + "1" || !out.pre)) out.pre = Number(r[9]);
@@ -1936,6 +1940,7 @@ function saveAnakRows(ss, meta, items) {
     });
   }
   const isDay2 = /day 2$/i.test(meta.materi);
+  const identify = isDay2 ? studentIndex_(testReadStudents(ss)) : null;
   // Anak yang tadinya dijadwalkan susulan ke sesi ini: tutup baris lamanya.
   if (last >= 2) {
     const old = sh.getRange(2, 1, last - 1, ANAK_HEADERS.length).getDisplayValues();
@@ -1948,7 +1953,7 @@ function saveAnakRows(ss, meta, items) {
   items.forEach(function (it) {
     const sk = it.skor || ["", "", "", ""];
     const total = it.skor ? sk[0] + sk[1] + sk[2] + sk[3] : "";
-    const pp = (isDay2 && it.hadir) ? lookupPrePost(ss, it.nama, meta.materi) : { pre: "", post: "" };
+    const pp = (isDay2 && it.hadir) ? lookupPrePost(ss, it.nama, meta.materi, meta.branch, meta.slotId, identify) : { pre: "", post: "" };
     const row = [
       meta.nowWib, meta.slotId, meta.branch, meta.dayDate, meta.materi, it.nama, it.hadir ? "Hadir" : "Tidak Hadir",
       sk[0], sk[1], sk[2], sk[3], total, it.skor ? reportLevel(total) : "", pp.pre, pp.post, it.keunikan,
@@ -1960,6 +1965,7 @@ function saveAnakRows(ss, meta, items) {
       it.fotoAnakSlide, it.skor ? meta.fotoRobotSlide : "", it.fotoKodeSlide
     ];
     const at = existing[meta.slotId + "|" + it.nama.toLowerCase()];
+    if (at && !it.hadir && !it.alasan) row[18] = sh.getRange(at,19).getValue();
     const r = at || (sh.getLastRow() + 1);
     sh.getRange(r, 1, 1, row.length).setValues([row]);
     sh.getRange(r, 1, 1, row.length).setBackground(it.hadir ? null : "#FEE2E2");
@@ -1970,12 +1976,13 @@ function saveAnakRows(ss, meta, items) {
 
 
 // Peta Slot ID sesi susulan -> nama anak yang dijadwalkan ke sesi itu dan belum hadir.
-function susulanBySlot() {
+function susulanBySlot(attendanceRows) {
   const map = {};
   const ext = SpreadsheetApp.openById(CONFIG.SCHEDULE_SPREADSHEET_ID);
   const sh = ext.getSheetByName(ANAK_SHEET_NAME);
   if (!sh || sh.getLastRow() < 2) return map;
   sh.getRange(2, 1, sh.getLastRow() - 1, ANAK_HEADERS.length).getDisplayValues().forEach(function (r) {
+    if (attendanceRows) attendanceRows.push(r);
     if (r[20] !== "Dijadwalkan" || !r[19]) return;
     (map[r[19]] = map[r[19]] || []).push(r[5]);
   });

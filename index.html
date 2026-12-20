@@ -863,7 +863,18 @@
     #testNotice { margin: 18px 16px 0; padding: clamp(16px,3vw,28px); background:#fff0cc; color:#542704; border:3px solid #b74909; border-radius:16px; overflow-wrap:anywhere; }
     #testNotice h2 { color:#812d04; font-size:clamp(1.4rem,3vw,2rem); line-height:1.2; }
     #testNotice p { margin:10px 0 14px; }
-    #testList ul { margin:6px 0 16px; padding-left:22px; font-size:1.06rem; }
+    #testNotice.complete {background:#e4f7eb;border-color:#187644;color:#154f33}
+    #testNotice.complete h2 {color:#154f33}
+    #testList table {width:100%;table-layout:fixed;border-collapse:collapse;margin:10px 0 20px;background:white;color:#183553;font-size:14px}
+    #testList th, #testList td {padding:8px 3px;text-align:center;border-bottom:1px solid #d4e0eb}
+    #testList th:first-child {width:34%;text-align:left;padding-left:6px}
+    #testList .test-ok {color:#126539;font-weight:800;font-size:20px}
+    #testList .test-wait {color:#963209;font-weight:700}
+    @media(max-width:540px) {
+      #testNotice {margin:12px 6px 0;padding:12px 8px}
+      #testList table {font-size:12px}
+      #testList th:first-child {width:31%}
+    }
     #checkTests { min-height:44px; padding:8px 20px; font:inherit; font-weight:700; border:0; border-radius:10px; background:#153e70; color:white; cursor:pointer; }
   </style>
 </head>
@@ -2038,32 +2049,68 @@
     }
 
     let classRequest = 0;
+    let completeTimer;
     function showTestNotice(error = "") {
+      clearTimeout(completeTimer);
       const panel = $("testNotice");
       const selected = currentAbsItem();
       const items = selected ? [selected] : ($("absSub").checked ? [] : state.myClasses.mine);
       const list = $("testList");
       list.replaceChildren();
-      let unknown = false;
+      let unknown = false, missing = 0, present = 0;
       for (const it of items) {
         if (!Array.isArray(it.pendingTests)) { unknown = true; continue; }
-        if (!it.pendingTests.length) continue;
+        const names = [...new Set([...it.students,...it.susulan])];
+        const rows = names.map((name,i) => {
+          const card = selected && $("kidsWrap").querySelector('[data-kid="'+i+'"]');
+          const absent = card ? card.querySelector(".is-absent input").checked :
+            (it.attendance || []).some(a=>a.name===name);
+          const todo = it.pendingTests.concat(it.absentTests || []).find(a=>a.name===name)?.missing || [];
+          if (!absent) {
+            present++;
+            if (todo.length) missing++;
+          }
+          return {name,absent,todo};
+        });
+        if (!selected && !rows.some(r=>!r.absent && r.todo.length)) continue;
+        if (!rows.length) continue;
         const heading = document.createElement("strong");
-        heading.textContent = [it.branch, it.materi, it.dayDate, it.time].join(" · ");
-        const ul = document.createElement("ul");
-        for (const entry of it.pendingTests) {
-          const li = document.createElement("li");
-          li.textContent = entry.name + " — " + entry.missing.join(" dan ");
-          ul.append(li);
+        heading.textContent = [it.branch,it.materi,it.dayDate,it.time].join(" · ");
+        const table = document.createElement("table");
+        table.setAttribute("aria-label",heading.textContent);
+        table.innerHTML = "<thead><tr><th>Siswa</th><th>Pre-test</th><th>Post-test</th><th>Feedback</th></tr></thead>";
+        const body = table.createTBody();
+        for (const {name,absent,todo} of rows) {
+          const row = body.insertRow();
+          const label = document.createElement("th");
+          label.scope = "row";
+          label.textContent = name;
+          row.append(label);
+          if (absent) {
+            const cell = row.insertCell();
+            cell.colSpan = 3;
+            cell.textContent = "Tidak hadir";
+            continue;
+          }
+          for (const part of ["Pre-test","Post-test","Feedback"]) {
+            const cell = row.insertCell();
+            const done = !todo.includes(part) && !(part==="Feedback" && todo.includes("Post-test"));
+            cell.textContent = done ? "✓" : "Belum";
+            cell.className = done ? "test-ok" : "test-wait";
+            cell.setAttribute("aria-label",part+(done?" selesai":" belum selesai"));
+          }
         }
-        list.append(heading, ul);
+        list.append(heading,table);
       }
-      $("testTitle").textContent = list.childElementCount ? "Tes siswa belum lengkap" : "Cek status tes siswa";
+      const complete = !error && !unknown && !missing && present>0;
+      panel.classList.toggle("complete",complete);
+      $("testTitle").textContent = complete ? "Tes dan feedback sudah lengkap" :
+        (missing ? missing+" siswa belum selesai" : "Cek status tes siswa");
       $("testHint").textContent = error || (unknown ? "Status tes belum bisa dibaca. Coba cek lagi." :
-        "Sebelum mengisi absen, minta siswa berikut menyelesaikan bagian yang masih kosong.");
-      panel.hidden = !error && !unknown && !list.childElementCount;
+        complete ? "Semua siswa yang hadir sudah selesai." : "Minta siswa melengkapi bagian bertanda Belum sebelum kamu mengisi absen.");
+      panel.hidden = !error && !unknown && !missing && !complete;
+      if (complete) completeTimer = setTimeout(()=>{ panel.hidden=true; }, 4500);
     }
-
     async function loadMyClasses(refresh = false) {
       const st = state.coachStatus;
       if (!st || !GAS_WEB_APP_URL) { renderAbsenSessions(); return; }
@@ -2078,8 +2125,12 @@
         if (seq !== classRequest || state.coachStatus?.email !== st.email) return;
         if (!data?.ok) throw new Error();
         if (refresh && $("absSession").value) {
-          const updates = new Map([...data.mine, ...data.substitute].map(it => [it.slotId, it.pendingTests]));
-          for (const it of [...state.myClasses.mine, ...state.myClasses.substitute]) it.pendingTests = updates.get(it.slotId);
+          const updates = new Map([...data.mine, ...data.substitute].map(it => [it.slotId, it]));
+          for (const it of [...state.myClasses.mine, ...state.myClasses.substitute]) {
+            const latest = updates.get(it.slotId);
+            it.pendingTests = latest?.pendingTests;
+            it.absentTests = latest?.absentTests;
+          }
           showTestNotice();
         } else {
           state.myClasses = { mine: data.mine || [], substitute: data.substitute || [] };
@@ -2123,10 +2174,9 @@
     }
 
     function onAbsSessionChange() {
-      showTestNotice();
       const it = currentAbsItem();
       const box = $("absSummary");
-      if (!it) { box.style.display = "none"; renderKids(); return; }
+      if (!it) { box.style.display = "none"; renderKids(); showTestNotice(); return; }
       const tp = timePartsFromRange(it.time);
       $("startTime").value = tp.start;
       $("endTime").value = tp.end;
@@ -2134,6 +2184,7 @@
       box.textContent = `${it.branch} · ${it.materi} · ${it.dayDate} · jadwal ${it.time}. Coach Final: ${it.finalCoach}.` + (it.done ? " Sesi ini sudah pernah kamu absen, mengirim lagi akan memperbarui datanya." : "");
       clearFieldError("absSession", "errAbsSession");
       renderKids();
+      showTestNotice();
     }
     $("absSession").addEventListener("change", onAbsSessionChange);
     $("absSub").addEventListener("change", renderAbsenSessions);
@@ -2210,6 +2261,13 @@
       });
       if (kids.length > 6) h = `<div class="alert-box alert-danger show" role="status">Kelas ini jadi ${kids.length} anak (lebih dari 6) karena ada anak susulan.</div>` + h;
       wrap.innerHTML = h;
+      for (const saved of it.attendance || []) {
+        const index = kids.indexOf(saved.name);
+        const card = wrap.querySelector('[data-kid="'+index+'"]');
+        if (!card) continue;
+        card.querySelector(".is-absent input").checked = true;
+        card.querySelector(".kid-sus").value = saved.target || "";
+      }
       draftLock = true;
       restoreDraft();
       wrap.querySelectorAll(".kid-card[data-kid]").forEach(syncKidCard);
@@ -2393,6 +2451,7 @@
     $("kidsWrap").addEventListener("change", (e) => {
       const card = e.target.closest(".kid-card[data-kid]");
       if (card) syncKidCard(card);
+      if (e.target.matches(".kid-seg input")) showTestNotice();
     });
     function collectKids() {
       const it = currentAbsItem();

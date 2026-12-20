@@ -45,15 +45,16 @@ function testCleanBranch(pkg) {
 function testReadStudents(ss) {
   const sh = ss.getSheetByName(testStudentSheetName());
   if (!sh || sh.getLastRow() < 2) return [];
-  // Hanya kolom B (2) dan N (14). Email dan nomor HP anak tidak pernah dibaca ke respons.
+  // ID siswa hanya dipakai di server.
   const n = sh.getLastRow() - 1;
   const b = sh.getRange(2, 2, n, 1).getDisplayValues();
+  const ids = sh.getRange(2, 8, n, 1).getDisplayValues();
   const nm = sh.getRange(2, 14, n, 1).getDisplayValues();
   const out = [];
   for (var i = 0; i < n; i++) {
     const branch = testCleanBranch(b[i][0]);
     const name = String(nm[i][0] || "").replace(/\s+/g, " ").trim();
-    if (branch && name) out.push({ branch: branch, name: name });
+    if (branch && name) out.push({ branch: branch, name: name, id: ids[i][0].trim() });
   }
   return out;
 }
@@ -129,7 +130,7 @@ function handleTestQuestions(materi, tes) {
 
 function testEnsureResultSheet(ss) {
   const sh = getOrCreateSupportSheet(ss, testResultSheetName(), TEST_RESULT_HEADERS);
-  ensureGridDimensions(sh, 2, 15);
+  ensureGridDimensions(sh, 2, 17);
   const width = Math.max(sh.getLastColumn(), TEST_RESULT_HEADERS.length);
   const cur = sh.getRange(1, 1, 1, width).getValues()[0];
   const same = TEST_RESULT_HEADERS.every(function (h, i) { return cur[i] === h; });
@@ -160,19 +161,21 @@ function handleSubmitTest(ss, body) {
 
   const sh = testEnsureResultSheet(ss);
   const attempt = tes === "post" && /^[a-f0-9-]{36}$/i.test(body.attempt || "") ? body.attempt : "";
-  if (attempt) {
-    const col = sh.getRange(1,15);
-    if (col.isBlank()) col.setValue("ID Post-test");
-    if (col.getValue() !== "ID Post-test") throw new Error("Periksa kolom O hasil tes.");
-  }
+  const extra = ["ID Post-test","ID Siswa","Slot ID"];
+  const header = sh.getRange(1,15,1,3);
+  const current = header.getDisplayValues()[0];
+  if (current.some((h,i)=>h && h!==extra[i])) throw new Error("Periksa kolom O–Q hasil tes.");
+  if (current.some(h=>!h)) header.setValues([extra]);
+  const identify = studentIndex_(testReadStudents(ss));
+  const id = identify(branch,nama);
   const now = new Date();
   const today = Utilities.formatDate(now, CONFIG.TIMEZONE, "yyyy-MM-dd");
   const jam = Utilities.formatDate(now, CONFIG.TIMEZONE, "HH:mm:ss");
   if (sh.getLastRow() >= 2) {
-    const prev = sh.getRange(2, 1, sh.getLastRow() - 1, attempt ? 15 : 7).getDisplayValues();
+    const prev = sh.getRange(2, 1, sh.getLastRow() - 1, 17).getDisplayValues();
     for (var i = 0; i < prev.length; i++) {
       if (prev[i][1] === today && prev[i][3] === branch && prev[i][4] === materi && prev[i][5] === tes &&
-          prev[i][6].toLowerCase() === nama.toLowerCase()) {
+          (id && prev[i][15] ? prev[i][15] === id : prev[i][6].toLowerCase() === nama.toLowerCase())) {
         if (attempt && prev[i][14] === attempt) return {ok:true, benar:prev[i][9],total:prev[i][10],skor:prev[i][11]};
         return { ok: false, duplicate: true, message: "Nama ini sudah mengerjakan " + (tes === "pre" ? "pre-test" : "post-test") + " " + testMateriLabel(materi) + " hari ini." };
       }
@@ -196,10 +199,15 @@ function handleSubmitTest(ss, body) {
     nama, manual ? "Ketik manual" : "Daftar", coach,
     benar, total, skor, Number(body.durationSec) || "", ans.join(" ")
   ];
-  if (attempt) row.push(attempt);
+  let slot = "";
+  try {
+    slot = resolveTestSlot_(readSessionRows().rows, susulanBySlot(), branch, testMateriLabel(materi), today, nama, id, identify);
+  } catch (err) { console.error("Slot tes: " + err.message); }
+  row.push(attempt,id,slot);
   const r = sh.getLastRow() + 1;
   sh.getRange(r, 1, 1, 3).setNumberFormat("@"); // tanggal & jam tetap teks, tidak diubah jadi serial date
-  sh.getRange(r, 1, 1, row.length).setValues([row]);
+  sh.getRange(r,15,1,3).setNumberFormat("@");
+  sh.getRange(r, 1, 1, row.length).setValues([row.map(v=>typeof v==="string" && /^[=+@-]/.test(v) ? "'"+v : v)]);
 
   return { ok: true, benar: benar, total: total, skor: skor };
 }
@@ -248,14 +256,14 @@ function submitFeedback_(ss, body) {
   if (!/^[a-f0-9-]{36}$/i.test(id)) return {ok:false, message:"ID post-test tidak valid."};
   const dest = feedbackSheet_(ss);
   if (testRows_(dest,1).some(r => r[0] === id)) return {ok:true};
-  const row = testRows_(ss.getSheetByName(testResultSheetName()),15).find(r => r[14] === id && r[5] === "post");
+  const row = testRows_(ss.getSheetByName(testResultSheetName()),17).find(r => r[14] === id && r[5] === "post");
   if (!row) return {ok:false, message:"Post-test belum ditemukan. Coba lagi."};
   const answers = feedbackValues_(body, row[4].endsWith("2"));
   if (!answers) return {ok:false, message:"Cek lagi pilihan jawabanmu."};
   const label = testMateriLabel(row[4]);
   const key = testKey_(row[1],row[3],label,row[6]);
   const makeup = susulanBySlot();
-  const sessions = readSessionRows().rows.filter(x => x.students.concat(makeup[x.v[0]] || []).some(name =>
+  const sessions = readSessionRows().rows.filter(x => row[16] ? x.v[0] === row[16] : x.students.concat(makeup[x.v[0]] || []).some(name =>
     testKey_(x.iso,x.v[1],x.v[5],name) === key));
   const hit = sessions.length === 1 ? sessions[0].v : [];
   const result = [id, nowWibStr(), row[1], row[3], label, row[6], row[8]].concat(answers, hit[0] || "", hit[13] || "");
@@ -263,10 +271,34 @@ function submitFeedback_(ss, body) {
   return {ok:true};
 }
 
-function attachTestStatus_(items, rows, feedbackIds) {
+function studentIndex_(students) {
+  const ids = new Map();
+  for (const s of students) {
+    if (!s.id) continue;
+    const key = testKey_("",s.branch,"",s.name);
+    ids.set(key,ids.has(key) && ids.get(key)!==s.id ? "" : s.id);
+  }
+  return (branch,name) => ids.get(testKey_("",branch,"",name)) || "";
+}
+
+function resolveTestSlot_(sessions, makeup, branch, label, date, name, studentId, identify) {
+  const matches = sessions.filter(x => x.iso===date && x.v[1]===branch && x.v[5]===label &&
+    x.students.concat(makeup[x.v[0]] || []).some(n =>
+      studentId ? studentId===identify(branch,n) : testKey_("",branch,"",name)===testKey_("",branch,"",n)));
+  return matches.length===1 ? matches[0].v[0] : "";
+}
+
+function attachTestStatus_(items, rows, feedbackIds, identify = () => "", attendance = []) {
   const records = new Map();
+  const attendanceBySlot = new Map();
+  attendance.forEach(r => {
+    attendanceBySlot.set(testKey_(r[1],"","",r[5]), {
+      absent:r[6]==="Tidak Hadir", target:r[19]||""
+    });
+  });
   rows.forEach(r => {
-    const key = testKey_(r[1],r[3],testMateriLabel(r[4]),r[6]);
+    const key = r[15] && r[16] ? JSON.stringify([r[15],r[16]]) :
+      testKey_(r[1],r[3],testMateriLabel(r[4]),r[15] || r[6]);
     const entry = records.get(key) || {};
     if (r[5] === "pre") entry.pre = true;
     if (r[5] === "post") {
@@ -276,15 +308,22 @@ function attachTestStatus_(items, rows, feedbackIds) {
     records.set(key,entry);
   });
   items.forEach(item => {
-    const names = Array.from(new Set(item.students.concat(item.susulan)));
     item.pendingTests = [];
+    item.attendance = [];
+    item.absentTests = [];
+    const names = Array.from(new Set(item.students.concat(item.susulan)));
     names.forEach(name => {
-      const entry = records.get(testKey_(item.iso,item.branch,item.materi,name)) || {};
+      const id = identify(item.branch,name);
+      const keys = [testKey_(item.iso,item.branch,item.materi,name)];
+      if (id) keys.push(testKey_(item.iso,item.branch,item.materi,id),JSON.stringify([id,item.slotId]));
+      const entries = keys.map(k => records.get(k)).filter(Boolean);
+      const status = attendanceBySlot.get(testKey_(item.slotId,"","",name));
+      if (status && status.absent) item.attendance.push({name,target:status.target});
       const missing = [];
-      if (!entry.pre) missing.push("Pre-test");
-      if (!entry.post) missing.push("Post-test");
-      else if (!entry.feedback) missing.push("Feedback");
-      if (missing.length) item.pendingTests.push({name,missing});
+      if (!entries.some(e=>e.pre)) missing.push("Pre-test");
+      if (!entries.some(e=>e.post)) missing.push("Post-test");
+      else if (!entries.some(e=>e.feedback)) missing.push("Feedback");
+      if (missing.length) (status && status.absent ? item.absentTests : item.pendingTests).push({name,missing});
     });
   });
 }

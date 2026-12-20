@@ -350,6 +350,9 @@
 
     <!-- 1. SETUP -->
     <section id="vSetup" class="view active" aria-label="Persiapan tes">
+      <div class="banner" id="resumeHelp" hidden>Sudah selesai post-test? Pilih cabang dan namamu untuk melanjutkan feedback tanpa mengulang soal.
+        <button class="btn btn-green btn-wide" id="resumeName" type="button" hidden></button>
+      </div>
       <div class="setup">
         <div class="box">
           <div class="box-head">
@@ -688,15 +691,32 @@
     function currentName() { return ddName.value === OTHER ? $("nameManual").value.replace(/\s+/g, " ").trim() : ddName.value; }
     function currentCoach() { return ddCoach.value === OTHER ? $("coachManual").value.replace(/\s+/g, " ").trim() : ddCoach.value; }
     function updateStart() {
-      $("btnStart").disabled = !(TES_VALID && !!state.branch && currentName().length >= 2 && currentCoach().length >= 2);
+      const pending = pendingAttempt();
+      $("btnStart").textContent = pending ? "Lanjutkan feedback" : "Mulai mengerjakan soal";
+      $("btnStart").disabled = !pending && !(TES_VALID && !!state.branch && currentName().length >= 2 && currentCoach().length >= 2);
     }
     function setupError(msg) { const e = $("setupErr"); e.textContent = msg; e.hidden = !msg; }
 
     async function startQuiz() {
       setupError("");
+      const pending = pendingAttempt();
+      if (pending) return resumeFeedback(pending);
       state.tes = TES;
       state.name = currentName();
       state.nameManual = ddName.value === OTHER;
+      if (state.nameManual) {
+        const typed = state.name.toLowerCase();
+        const names = state.names.filter(n=>n.toLowerCase().split(/\s+/).includes(typed));
+        if (names.length===1 && names[0].toLowerCase()!==typed &&
+            confirm("Nama kamu di daftar kelas " + names[0] + "? Pilih OK untuk memakai nama ini.")) {
+          ddName.setValue(names[0]);
+          $("nameManualWrap").hidden = true;
+          state.name = names[0];
+          state.nameManual = false;
+          const saved = pendingAttempt();
+          if (saved) return resumeFeedback(saved);
+        }
+      }
       state.coach = currentCoach();
       $("btnStart").disabled = true; $("btnStart").textContent = "Memuat soal…";
       try {
@@ -785,6 +805,44 @@
     function go(i) { if (i >= 0 && i < state.questions.length) { state.cur = i; renderQ(); } }
 
     const feedbackKey = "crc-feedback-" + MATERI + (DEMO ? "-demo" : "");
+    const resumeKey = feedbackKey + "-pending";
+    function savedAttempts() {
+      try {
+        const list = JSON.parse(localStorage.getItem(resumeKey) || "[]");
+        const active = list.filter(x => x.until > Date.now());
+        if (active.length !== list.length) localStorage.setItem(resumeKey, JSON.stringify(active));
+        return active;
+      } catch (_) { return []; }
+    }
+    function rememberAttempt(attempt, completed = false) {
+      const list = savedAttempts().filter(x => x.attempt !== attempt);
+      if (!completed) list.push({attempt, name:state.name, branch:state.branch, until:Date.now()+86400000});
+      try {
+        if (list.length) localStorage.setItem(resumeKey, JSON.stringify(list));
+        else localStorage.removeItem(resumeKey);
+      } catch (_) {}
+    }
+    function pendingAttempt() {
+      if (TES !== "post" || !state.branch || !currentName()) return;
+      return savedAttempts().find(x => x.branch === state.branch && x.name.toLowerCase() === currentName().toLowerCase());
+    }
+    function resumeFeedback(item) {
+      if (!confirm("Ini feedback untuk " + item.name + " di " + item.branch + ". Benar ini namamu?")) return;
+      state.name = item.name;
+      state.attempt = item.attempt;
+      $("dTitle").textContent = "Terima kasih, " + item.name + "!";
+      $("dScore").hidden = true;
+      $("dScore").textContent = "";
+      try {
+        const draft = JSON.parse(sessionStorage.getItem(feedbackKey));
+        if (draft?.attempt === item.attempt && draft.score) {
+          $("dScore").textContent = draft.score;
+          $("dScore").hidden = !SHOW_SCORE;
+        }
+      } catch (_) {}
+      openFeedback(item.attempt);
+    }
+
     function celebrateFeedback() {
       const bot = $("doneBot");
       bot.hidden = false;
@@ -825,6 +883,7 @@
       const form = $("feedbackForm");
       const draft = {
         attempt,
+        name:state.name, branch:state.branch,
         score: $("dScore").textContent,
         title: $("dTitle").textContent,
         step: 0,
@@ -1025,6 +1084,10 @@
         } finally {
           controls.forEach((el) => (el.disabled = false));
         }
+        rememberAttempt(attempt,true);
+        $("resumeHelp").hidden = !savedAttempts().length;
+        $("resumeName").hidden = true;
+        $("resumeName").onclick = null;
         try {
           sessionStorage.removeItem(feedbackKey);
         } catch (_) {}
@@ -1052,7 +1115,7 @@
         $("dScore").hidden = !SHOW_SCORE;
         $("dScore").innerHTML = `${r.benar}<small> / ${r.total}</small>`;
         $("dSub").textContent = (auto ? "Waktu 20 menit habis, jawabanmu dikirim otomatis. " : "") + (SHOW_SCORE ? "Jawabanmu sudah tersimpan. Panggil coach untuk lanjut." : "Jawabanmu sudah tersimpan.");
-        if (TES === "post") openFeedback(state.attempt);
+        if (TES === "post") { rememberAttempt(state.attempt); openFeedback(state.attempt); }
         else view("vDone");
       } catch (err) {
         const e = $("submitErr"); e.textContent = "Koneksi bermasalah, jawaban belum terkirim. Coba lagi: " + err.message; e.hidden = false;
@@ -1103,13 +1166,13 @@
       $("brandTitle").textContent = TES_LABEL + " " + MATERI_LABEL;
       loadSetup();
       if (TES === "post") {
+        if (savedAttempts().length) $("resumeHelp").hidden = false;
         try {
-          const pending = JSON.parse(sessionStorage.getItem(feedbackKey) || "null");
-          if (pending?.attempt) {
-            $("dTitle").textContent = pending.title;
-            $("dScore").textContent = pending.score;
-            $("dScore").hidden = !SHOW_SCORE;
-            openFeedback(pending.attempt);
+          const pending = JSON.parse(sessionStorage.getItem(feedbackKey));
+          if (pending?.attempt && pending.name && pending.branch && savedAttempts().some(x=>x.attempt===pending.attempt)) {
+            $("resumeName").textContent = "Lanjutkan feedback untuk " + pending.name;
+            $("resumeName").hidden = false;
+            $("resumeName").onclick = () => resumeFeedback(pending);
           }
         } catch (_) {}
       }
