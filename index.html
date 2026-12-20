@@ -860,6 +860,11 @@
       .receipt-row { flex-direction: column; gap: 2px; }
       .receipt-row dd { text-align: left; }
     }
+    #testNotice { margin: 18px 16px 0; padding: clamp(16px,3vw,28px); background:#fff0cc; color:#542704; border:3px solid #b74909; border-radius:16px; overflow-wrap:anywhere; }
+    #testNotice h2 { color:#812d04; font-size:clamp(1.4rem,3vw,2rem); line-height:1.2; }
+    #testNotice p { margin:10px 0 14px; }
+    #testList ul { margin:6px 0 16px; padding-left:22px; font-size:1.06rem; }
+    #checkTests { min-height:44px; padding:8px 20px; font:inherit; font-weight:700; border:0; border-radius:10px; background:#153e70; color:white; cursor:pointer; }
   </style>
 </head>
 <body>
@@ -1196,6 +1201,12 @@
             <p>Pilih sesi dari daftar, cek jam aktual, lalu unggah foto ber-geotag. Tidak perlu mengetik data kelas.</p>
           </div>
 
+          <aside id="testNotice" role="status" aria-live="polite" hidden>
+            <h2 id="testTitle"></h2>
+            <p id="testHint"></p>
+            <div id="testList"></div>
+            <button id="checkTests" type="button">Cek lagi</button>
+          </aside>
           <form id="absenForm" class="inner" novalidate>
             <div class="section-label">1. Pilih Sesi</div>
             <div class="field">
@@ -2026,16 +2037,70 @@
       return currentAbsList().find((x) => x.slotId === id) || null;
     }
 
-    async function loadMyClasses() {
+    let classRequest = 0;
+    function showTestNotice(error = "") {
+      const panel = $("testNotice");
+      const selected = currentAbsItem();
+      const items = selected ? [selected] : ($("absSub").checked ? [] : state.myClasses.mine);
+      const list = $("testList");
+      list.replaceChildren();
+      let unknown = false;
+      for (const it of items) {
+        if (!Array.isArray(it.pendingTests)) { unknown = true; continue; }
+        if (!it.pendingTests.length) continue;
+        const heading = document.createElement("strong");
+        heading.textContent = [it.branch, it.materi, it.dayDate, it.time].join(" · ");
+        const ul = document.createElement("ul");
+        for (const entry of it.pendingTests) {
+          const li = document.createElement("li");
+          li.textContent = entry.name + " — " + entry.missing.join(" dan ");
+          ul.append(li);
+        }
+        list.append(heading, ul);
+      }
+      $("testTitle").textContent = list.childElementCount ? "Tes siswa belum lengkap" : "Cek status tes siswa";
+      $("testHint").textContent = error || (unknown ? "Status tes belum bisa dibaca. Coba cek lagi." :
+        "Sebelum mengisi absen, minta siswa berikut menyelesaikan bagian yang masih kosong.");
+      panel.hidden = !error && !unknown && !list.childElementCount;
+    }
+
+    async function loadMyClasses(refresh = false) {
       const st = state.coachStatus;
       if (!st || !GAS_WEB_APP_URL) { renderAbsenSessions(); return; }
+      const seq = ++classRequest;
+      const btn = $("checkTests");
+      btn.disabled = true;
+      btn.textContent = "Mengecek…";
+      if (!refresh) showTestNotice("Sedang mengecek pre-test dan post-test…");
       try {
-        const res = await fetch(`${GAS_WEB_APP_URL}?action=myClasses&email=${encodeURIComponent(st.email)}`);
+        const res = await fetch(`${GAS_WEB_APP_URL}?action=myClasses&email=${encodeURIComponent(st.email)}`, {cache:"no-store"});
         const data = await res.json();
-        if (data && data.ok) { state.myClasses = { mine: data.mine || [], substitute: data.substitute || [] }; state.allSessions = data.all || []; }
-      } catch (_) {}
-      renderAbsenSessions();
+        if (seq !== classRequest || state.coachStatus?.email !== st.email) return;
+        if (!data?.ok) throw new Error();
+        if (refresh && $("absSession").value) {
+          const updates = new Map([...data.mine, ...data.substitute].map(it => [it.slotId, it.pendingTests]));
+          for (const it of [...state.myClasses.mine, ...state.myClasses.substitute]) it.pendingTests = updates.get(it.slotId);
+          showTestNotice();
+        } else {
+          state.myClasses = { mine: data.mine || [], substitute: data.substitute || [] };
+          state.allSessions = data.all || [];
+          renderAbsenSessions();
+        }
+      } catch (_) {
+        if (seq === classRequest && state.coachStatus?.email === st.email)
+          showTestNotice("Status tes belum bisa diperbarui. Cek koneksi lalu coba lagi.");
+      } finally {
+        if (seq === classRequest) {
+          btn.disabled = false;
+          btn.textContent = "Cek lagi";
+        }
+      }
     }
+    $("checkTests").addEventListener("click", () => loadMyClasses(true));
+    setInterval(() => {
+      if (!document.hidden && state.activeTab === "3" && !$("testNotice").hidden && !$("checkTests").disabled && state.coachStatus)
+        loadMyClasses(true);
+    }, 45000);
 
     function renderAbsenSessions() {
       const sel = $("absSession");
@@ -2058,6 +2123,7 @@
     }
 
     function onAbsSessionChange() {
+      showTestNotice();
       const it = currentAbsItem();
       const box = $("absSummary");
       if (!it) { box.style.display = "none"; renderKids(); return; }
@@ -2558,7 +2624,8 @@
       const kids1 = ["Ananda Putri", "Raka Pratama", "Salsa Nabila", "Dimas Arya", "Kirana Lestari"];
       const mk = (slotId, materi, dayDate, iso, students, susulan, day2) => ({
         slotId, branch: br, week: "Week 1", dayDate, time: "10:00 - 12:00", materi, finalCoach: "Coach Demo",
-        status: "Belum Absen", done: false, iso, students, susulan, day2
+        status: "Belum Absen", done: false, iso, students, susulan, day2,
+        pendingTests: [{name:students[0],missing:["Post-test"]},{name:students[1],missing:["Pre-test","Post-test"]}]
       });
       const all = [];
       [["Builder Day 1", "BD1", [["Kamis, 17 Des", "2026-12-17"], ["Senin, 21 Des", "2026-12-21"]]],

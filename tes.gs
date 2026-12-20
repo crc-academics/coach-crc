@@ -129,6 +129,7 @@ function handleTestQuestions(materi, tes) {
 
 function testEnsureResultSheet(ss) {
   const sh = getOrCreateSupportSheet(ss, testResultSheetName(), TEST_RESULT_HEADERS);
+  ensureGridDimensions(sh, 2, 15);
   const width = Math.max(sh.getLastColumn(), TEST_RESULT_HEADERS.length);
   const cur = sh.getRange(1, 1, 1, width).getValues()[0];
   const same = TEST_RESULT_HEADERS.every(function (h, i) { return cur[i] === h; });
@@ -158,14 +159,21 @@ function handleSubmitTest(ss, body) {
   if (coach.length < 2 || coach.length > 80) return { ok: false, message: "Nama coach wajib diisi." };
 
   const sh = testEnsureResultSheet(ss);
+  const attempt = tes === "post" && /^[a-f0-9-]{36}$/i.test(body.attempt || "") ? body.attempt : "";
+  if (attempt) {
+    const col = sh.getRange(1,15);
+    if (col.isBlank()) col.setValue("ID Post-test");
+    if (col.getValue() !== "ID Post-test") throw new Error("Periksa kolom O hasil tes.");
+  }
   const now = new Date();
   const today = Utilities.formatDate(now, CONFIG.TIMEZONE, "yyyy-MM-dd");
   const jam = Utilities.formatDate(now, CONFIG.TIMEZONE, "HH:mm:ss");
   if (sh.getLastRow() >= 2) {
-    const prev = sh.getRange(2, 1, sh.getLastRow() - 1, 7).getDisplayValues();
+    const prev = sh.getRange(2, 1, sh.getLastRow() - 1, attempt ? 15 : 7).getDisplayValues();
     for (var i = 0; i < prev.length; i++) {
       if (prev[i][1] === today && prev[i][3] === branch && prev[i][4] === materi && prev[i][5] === tes &&
           prev[i][6].toLowerCase() === nama.toLowerCase()) {
+        if (attempt && prev[i][14] === attempt) return {ok:true, benar:prev[i][9],total:prev[i][10],skor:prev[i][11]};
         return { ok: false, duplicate: true, message: "Nama ini sudah mengerjakan " + (tes === "pre" ? "pre-test" : "post-test") + " " + testMateriLabel(materi) + " hari ini." };
       }
     }
@@ -188,9 +196,104 @@ function handleSubmitTest(ss, body) {
     nama, manual ? "Ketik manual" : "Daftar", coach,
     benar, total, skor, Number(body.durationSec) || "", ans.join(" ")
   ];
+  if (attempt) row.push(attempt);
   const r = sh.getLastRow() + 1;
   sh.getRange(r, 1, 1, 3).setNumberFormat("@"); // tanggal & jam tetap teks, tidak diubah jadi serial date
   sh.getRange(r, 1, 1, row.length).setValues([row]);
 
   return { ok: true, benar: benar, total: total, skor: skor };
+}
+
+const FEEDBACK_HEADERS = [
+  "ID Post-test", "Waktu Feedback (WIB)", "Tanggal Tes", "Cabang", "Materi", "Nama Siswa", "Coach Pilihan Siswa",
+  "Nyaman", "Mudah Dipahami", "Seru Bersama Coach", "Nyaman Bertanya", "Kesabaran", "Kegiatan",
+  "Kesulitan", "Kesempatan Praktik", "Pesan untuk Coach", "Ide dan Saran",
+  "Ingin Ikut Lagi", "Ajak Teman", "Nomor Rating Default", "Slot ID", "Coach Mengajar"
+];
+
+function feedbackSheet_(ss) {
+  const sh = getOrCreateSupportSheet(ss, "Feedback Siswa", FEEDBACK_HEADERS);
+  const headers = sh.getRange(1, 1, 1, FEEDBACK_HEADERS.length).getDisplayValues()[0];
+  if (headers.join("|") !== FEEDBACK_HEADERS.join("|")) throw new Error("Periksa header Feedback Siswa.");
+  return sh;
+}
+
+function testRows_(sh, width) {
+  return sh && sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow()-1, Math.min(width, sh.getMaxColumns())).getDisplayValues() : [];
+}
+
+function testKey_(date, branch, label, name) {
+  return JSON.stringify([date, branch, label, name].map(v => String(v).trim().replace(/\s+/g, " ").toLowerCase()));
+}
+
+function feedbackValues_(body, day2) {
+  const stars = body.stars;
+  const limit = day2 ? 8 : 6;
+  if (!Array.isArray(stars) || stars.length !== limit ||
+      !stars.every(n => n === null || (Number.isInteger(n) && n >= 1 && n <= 5))) return null;
+  const difficulty = ["Terlalu mudah", "Pas", "Agak sulit", "Sulit banget"];
+  const practice = ["Belum", "Sebentar", "Cukup"];
+  if (!difficulty.includes(body.difficulty) || !practice.includes(body.practice)) return null;
+  const notes = [body.message, body.idea].map(v => String(v || "").trim().slice(0,500));
+  const defaults = [];
+  const ratings = stars.map((v,i) => {
+    if (v === null) defaults.push(i < 6 ? i+1 : i+5);
+    return v === null ? 5 : v;
+  });
+  return ratings.slice(0,6).concat(body.difficulty, body.practice, notes, ratings[6] || "", ratings[7] || "", defaults.join(", ") || "-");
+}
+
+function submitFeedback_(ss, body) {
+  const id = String(body.attempt || "");
+  if (!/^[a-f0-9-]{36}$/i.test(id)) return {ok:false, message:"ID post-test tidak valid."};
+  const dest = feedbackSheet_(ss);
+  if (testRows_(dest,1).some(r => r[0] === id)) return {ok:true};
+  const row = testRows_(ss.getSheetByName(testResultSheetName()),15).find(r => r[14] === id && r[5] === "post");
+  if (!row) return {ok:false, message:"Post-test belum ditemukan. Coba lagi."};
+  const answers = feedbackValues_(body, row[4].endsWith("2"));
+  if (!answers) return {ok:false, message:"Cek lagi pilihan jawabanmu."};
+  const label = testMateriLabel(row[4]);
+  const key = testKey_(row[1],row[3],label,row[6]);
+  const makeup = susulanBySlot();
+  const sessions = readSessionRows().rows.filter(x => x.students.concat(makeup[x.v[0]] || []).some(name =>
+    testKey_(x.iso,x.v[1],x.v[5],name) === key));
+  const hit = sessions.length === 1 ? sessions[0].v : [];
+  const result = [id, nowWibStr(), row[1], row[3], label, row[6], row[8]].concat(answers, hit[0] || "", hit[13] || "");
+  dest.appendRow(result.map(v => typeof v === "string" && /^[=+@-]/.test(v) ? "'" + v : v));
+  return {ok:true};
+}
+
+function attachTestStatus_(items, rows, feedbackIds) {
+  const records = new Map();
+  rows.forEach(r => {
+    const key = testKey_(r[1],r[3],testMateriLabel(r[4]),r[6]);
+    const entry = records.get(key) || {};
+    if (r[5] === "pre") entry.pre = true;
+    if (r[5] === "post") {
+      entry.post = true;
+      entry.feedback = entry.feedback || !r[14] || feedbackIds.has(r[14]);
+    }
+    records.set(key,entry);
+  });
+  items.forEach(item => {
+    const names = Array.from(new Set(item.students.concat(item.susulan)));
+    item.pendingTests = [];
+    names.forEach(name => {
+      const entry = records.get(testKey_(item.iso,item.branch,item.materi,name)) || {};
+      const missing = [];
+      if (!entry.pre) missing.push("Pre-test");
+      if (!entry.post) missing.push("Post-test");
+      else if (!entry.feedback) missing.push("Feedback");
+      if (missing.length) item.pendingTests.push({name,missing});
+    });
+  });
+}
+
+function recordFeedbackCoach_(ss, slotId, coach) {
+  const sheet = ss.getSheetByName("Feedback Siswa");
+  if (!sheet || sheet.getLastRow() < 2) return;
+  const slots = sheet.getRange(2,21,sheet.getLastRow()-1,1).getDisplayValues();
+  const cells = [];
+  slots.forEach((r,i) => { if (r[0] === slotId) cells.push("V" + (i+2)); });
+  if (cells.length) sheet.getRangeList(cells).setValue(coach);
 }

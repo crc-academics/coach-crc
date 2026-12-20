@@ -217,6 +217,7 @@ function setupAllSheets() {
 
 function syncExternalData() {
   const ss = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
+  feedbackSheet_(ss);
   const coachSheet = prepareCoachDataSheet(ss);
   const syncSheet = getOrCreateSupportSheet(ss, CONFIG.SYNC_SCHEDULE_SHEET, SYNC_SCHEDULE_HEADERS);
 
@@ -1069,6 +1070,7 @@ function doPost(e) {
 
     if (action === "submitAvailability") return jsonResponse(handleSubmitAvailability(ss, body));
     if (action === "submitTraining") return jsonResponse(handleSubmitTraining(ss, body));
+    if (action === "submitFeedback") return jsonResponse(submitFeedback_(ss, body));
     if (action === "submitTest") return jsonResponse(handleSubmitTest(ss, body));
     if (action === "uploadAnakFoto") return jsonResponse(handleUploadAnakFoto(ss, body));
     return jsonResponse(handleSubmitAbsen(ss, body));
@@ -1737,6 +1739,10 @@ function listClassesForCoach(ss, emailLower) {
       out.substitute.push(item);
     }
   });
+  try {
+    attachTestStatus_(out.mine.concat(out.substitute), testRows_(ss.getSheetByName(testResultSheetName()),15),
+      new Set(testRows_(ss.getSheetByName("Feedback Siswa"),1).map(r => r[0])));
+  } catch (err) { console.error("Status tes: " + err); }
   return out;
 }
 
@@ -1802,6 +1808,7 @@ function handleSubmitAbsen(ss, body) {
     fotoRobot: anakCheck.fotoRobot || "", fotoRobotSlide: anakCheck.fotoRobotSlide || ""
   }, anakCheck.items);
 
+  try { recordFeedbackCoach_(ss, slotId, info.name); } catch (err) { console.error("Feedback: " + err); }
   try { SpreadsheetApp.flush(); mirrorClassData_(ss); } catch (err) { console.error("Class Data: " + err); }
   if (anakSaved && /day 2$/i.test(materi)) scheduleReportCards(30000);
 

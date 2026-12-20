@@ -267,6 +267,18 @@
     @media (hover: none) { .kbd { display: none; } }
     @media (min-width: 701px) and (max-width: 1000px) { .opts.img { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
+    #vFeedback { max-width: 720px; margin: auto; }
+    #feedbackForm h3 { margin: 28px 0 8px; font-size: 1.25rem; }
+    #feedbackForm p { margin-top: 10px; }
+    #feedbackForm fieldset, #feedbackForm .note { display:block; border:0; min-width:0; padding:0; margin:20px 0; }
+    #feedbackForm legend, #feedbackForm .note { font-weight: 700; line-height:1.45; }
+    #feedbackForm textarea { display:block; width:100%; padding:12px; border:2px solid #6682a4; border-radius:12px; margin-top:8px; font:inherit; font-weight:400; }
+    #feedbackForm .choice { display:flex; align-items:center; gap:12px; min-height:46px; cursor:pointer; }
+    #feedbackForm input { width:20px; height:20px; flex:none; accent-color:#144A8C; }
+    .starRow { display:flex; max-width:300px; margin-top:4px; }
+    .starRow button { flex:1; padding:0; min-width:0; min-height:50px; font:36px/1 sans-serif; border:0; background:transparent; color:#ffbb12; -webkit-text-stroke:1px #925309; }
+    .starRow .empty { color:white; -webkit-text-stroke:1px #475569; }
+    .starRow button[aria-pressed=true] { box-shadow:inset 0 -3px #144A8C; }
   </style>
 </head>
 <body>
@@ -377,7 +389,9 @@
       </div>
     </section>
 
-    <!-- 3. HASIL -->
+    <section id="vFeedback" class="view" aria-label="Cerita tentang kelas">
+      <div class="box green"><form id="feedbackForm" class="inner"></form></div>
+    </section>
     <section id="vDone" class="view" aria-label="Hasil tes">
       <div class="box green result">
         <div class="inner">
@@ -437,7 +451,7 @@
 
     function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
     function showBanner(msg, isError) { const b = $("banner"); b.textContent = msg; b.className = "banner" + (isError ? " error" : ""); b.hidden = !msg; }
-    function view(name) { ["vSetup", "vQuiz", "vDone"].forEach((id) => $(id).classList.toggle("active", id === name)); window.scrollTo(0, 0); }
+    function view(name) { ["vSetup", "vQuiz", "vFeedback", "vDone"].forEach((id) => $(id).classList.toggle("active", id === name)); window.scrollTo(0, 0); }
 
     async function api(query) {
       if (DEMO) {
@@ -638,6 +652,7 @@
 
     /* Quiz */
     function beginQuiz() {
+      state.attempt = TES === "post" ? crypto.randomUUID() : "";
       state.inQuiz = true; state.startedAt = Date.now();
       $("qTes").textContent = state.tes === "pre" ? "Pre-test" : "Post-test";
       $("qWho").textContent = state.name;
@@ -707,13 +722,89 @@
     function choose(label) { state.answers[state.questions[state.cur].id] = label; renderQ(); }
     function go(i) { if (i >= 0 && i < state.questions.length) { state.cur = i; renderQ(); } }
 
+    const feedbackKey = "crc-feedback-" + MATERI + (DEMO ? "-demo" : "");
+    function openFeedback(attempt) {
+      state.attempt = attempt;
+      try { sessionStorage.setItem(feedbackKey, JSON.stringify({attempt,score:$("dScore").innerText, title:$("dTitle").textContent})); } catch (_) {}
+      const day2 = MATERI.endsWith("2");
+      const form = $("feedbackForm");
+      const ratings = [
+        "Seberapa nyaman kamu belajar bareng Coach hari ini?",
+        "Seberapa mudah kamu memahami penjelasan Coach?",
+        "Seberapa seru belajar bareng Coach hari ini?",
+        "Seberapa nyaman kamu bertanya saat belum mengerti?",
+        "Seberapa sabar Coach saat membantu kamu?",
+        "Seberapa seru kegiatan merakit dan coding robot hari ini?",
+        "Seberapa pengin kamu ikut kelas Code & Robo Champs lagi?",
+        "Seberapa pengin kamu mengajak teman ikut kelas ini?"
+      ];
+      const stars = Array(day2 ? 8 : 6).fill(null);
+      function rating(i) {
+        return `<fieldset><legend>${i < 6 ? i+1 : i+5}. ${ratings[i]}</legend>
+          <div class="starRow">${[1,2,3,4,5].map(n => `<button type="button" data-index="${i}" data-star="${n}" aria-label="${n} bintang" aria-pressed="false">★</button>`).join("")}</div></fieldset>`;
+      }
+      function choice(key, title, items) {
+        return `<fieldset><legend>${title}</legend>${items.map(([value,text]) =>
+          `<label class="choice"><input required type="radio" name="${key}" value="${value}">${text}</label>`).join("")}</fieldset>`;
+      }
+      function note(key, title) {
+        return `<label class="note">${title} <small>(boleh kosong)</small><textarea maxlength="500" name="${key}" rows="2"></textarea></label>`;
+      }
+      form.innerHTML = `<h2 tabindex="-1">Gimana kelas hari ini?</h2>
+        <p>Jawaban post-test kamu sudah tersimpan. Ceritamu di sini nggak memengaruhi nilai.</p>
+        <p>Ketuk bintang untuk memberi nilai. Satu artinya paling rendah, lima paling tinggi.</p>
+        <h3>Tentang Coach</h3>${[0,1,2,3,4].map(rating).join("")}
+        <h3>Kegiatan hari ini</h3>${rating(5)}
+        ${choice("difficulty","7. Menurut kamu, tantangan hari ini gimana?",[["Terlalu mudah","Terlalu mudah"],["Pas","Pas buat aku"],["Agak sulit","Agak sulit"],["Sulit banget","Sulit banget"]])}
+        ${choice("practice","8. Hari ini kamu kebagian mencoba robotnya sendiri, nggak?",[["Belum","Belum, aku lebih banyak melihat teman."],["Sebentar","Sudah, tapi cuma sebentar."],["Cukup","Sudah, waktunya cukup buat aku."]])}
+        ${note("message",day2 ? "9. Setelah dua kali belajar bareng, ada pesan untuk Coach kamu?" : "9. Ada yang mau kamu sampaikan ke Coach untuk pertemuan berikutnya?")}
+        ${note("idea",day2 ? "10. Kalau ikut kelas Code & Robo Champs lagi, kamu pengin bikin apa?" : "10. Di pertemuan berikutnya, kamu pengin belajar atau mencoba apa lagi?")}
+        ${day2 ? rating(6)+rating(7) : ""}
+        <p class="err" role="alert" id="feedbackErr" hidden></p>
+        <button type="submit" class="btn btn-green btn-wide">Kirim dan selesai</button>`;
+      form.onclick = e => {
+        const b = e.target.closest("[data-star]");
+        if (!b) return;
+        const n = Number(b.dataset.star);
+        stars[Number(b.dataset.index)] = n;
+        b.parentElement.querySelectorAll("button").forEach((el,i) => {
+          el.classList.toggle("empty", i >= n);
+          el.setAttribute("aria-pressed", String(i+1 === n));
+        });
+      };
+      form.onsubmit = async e => {
+        e.preventDefault();
+        const button = form.querySelector('[type="submit"]');
+        if (button.disabled) return;
+        const body = {action:"submitFeedback", attempt, stars, ...Object.fromEntries(new FormData(form))};
+        button.disabled = true;
+        button.textContent = "Mengirim…";
+        try {
+          const reply = await post(body);
+          if (!reply.ok) throw new Error(reply.message);
+          try { sessionStorage.removeItem(feedbackKey); } catch (_) {}
+          form.replaceChildren();
+          $("dTes").textContent = "Post-test selesai";
+          $("dSub").textContent = "Jawaban dan ceritamu sudah tersimpan.";
+          view("vDone");
+        } catch (err) {
+          $("feedbackErr").hidden = false;
+          $("feedbackErr").textContent = "Ceritamu belum terkirim. Post-test sudah tersimpan. Coba kirim lagi.";
+          button.textContent = "Kirim lagi";
+          button.disabled = false;
+        }
+      };
+      view("vFeedback");
+      form.querySelector("h2").focus();
+    }
+
     async function finish(auto) {
       if (state.submitting) return;
       const missing = state.questions.filter((q) => !state.answers[q.id]).map((q) => q.n);
       if (!auto && missing.length && !confirm(`Masih ada ${missing.length} soal belum dijawab (nomor ${missing.join(", ")}). Tetap kirim?`)) return;
       state.submitting = true; $("btnFinish").disabled = true; $("btnFinish").textContent = "Mengirim…";
       try {
-        const r = await post({ action: "submitTest", tes: state.tes, materi: MATERI, branch: state.branch, childName: state.name, nameManual: state.nameManual, coach: state.coach, answers: state.answers, durationSec: Math.min(LIMIT_SEC, Math.round((Date.now() - state.startedAt) / 1000)) });
+        const r = await post({ action: "submitTest", attempt: state.attempt, tes: state.tes, materi: MATERI, branch: state.branch, childName: state.name, nameManual: state.nameManual, coach: state.coach, answers: state.answers, durationSec: Math.min(LIMIT_SEC, Math.round((Date.now() - state.startedAt) / 1000)) });
         if (!r.ok) { const e = $("submitErr"); e.textContent = r.message || "Gagal mengirim."; e.hidden = false; if (auto) { $("btnFinish").hidden = false; $("btnNext").hidden = true; } return; }
         clearInterval(state.timerId); state.inQuiz = false;
         $("dTes").textContent = state.tes === "pre" ? "Pre-test selesai" : "Post-test selesai";
@@ -721,7 +812,8 @@
         $("dScore").hidden = !SHOW_SCORE;
         $("dScore").innerHTML = `${r.benar}<small> / ${r.total}</small>`;
         $("dSub").textContent = (auto ? "Waktu 20 menit habis, jawabanmu dikirim otomatis. " : "") + (SHOW_SCORE ? "Jawabanmu sudah tersimpan. Panggil coach untuk lanjut." : "Jawabanmu sudah tersimpan.");
-        view("vDone");
+        if (TES === "post") openFeedback(state.attempt);
+        else view("vDone");
       } catch (err) {
         const e = $("submitErr"); e.textContent = "Koneksi bermasalah, jawaban belum terkirim. Coba lagi: " + err.message; e.hidden = false;
       } finally {
@@ -770,6 +862,17 @@
       document.title = TES_LABEL + " " + MATERI_LABEL + " | Code & Robo Champs";
       $("brandTitle").textContent = TES_LABEL + " " + MATERI_LABEL;
       loadSetup();
+      if (TES === "post") {
+        try {
+          const pending = JSON.parse(sessionStorage.getItem(feedbackKey) || "null");
+          if (pending?.attempt) {
+            $("dTitle").textContent = pending.title;
+            $("dScore").textContent = pending.score;
+            $("dScore").hidden = !SHOW_SCORE;
+            openFeedback(pending.attempt);
+          }
+        } catch (_) {}
+      }
     }
   </script>
 </body>
