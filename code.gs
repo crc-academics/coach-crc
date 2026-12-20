@@ -1101,6 +1101,7 @@ function doPost(e) {
     const action = String(body.action || "submitAbsen").trim();
     const ss = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
 
+    if (action === "submitNps") return jsonResponse(handleSubmitNps(body));
     if (action === "submitAvailability") return jsonResponse(handleSubmitAvailability(ss, body));
     if (action === "submitTraining") return jsonResponse(handleSubmitTraining(ss, body));
     if (action === "uploadAnakFoto") return jsonResponse(handleUploadAnakFoto(ss, body));

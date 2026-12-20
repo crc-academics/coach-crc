@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cerita Kelas Holiday Class with Champions | Code &amp; Robo Champs</title>
+  <link rel="icon" href="../assets/Code_and_Robo_Champs_-_Logo_HD.png">
+  <style>
+    :root { --navy:#144A8C; --navy-ink:#0B3566; --yellow:#FFC531; --ink:#0F172A; --ink-3:#5B6779; }
+    *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+    body { font:16px/1.38 "Avenir Next",system-ui,sans-serif; color:#103566; min-height:100vh; min-height:100dvh;
+      background:#eaf4fe radial-gradient(#bdd8ed .9px,transparent 1px) 0 0/17px 17px; }
+    .page { width:min(520px,100% - 24px); margin:0 auto; padding:14px 0 40px; }
+    .brand-bar { display:flex; align-items:center; gap:12px; background:#fff; border:3px solid var(--navy); border-radius:20px;
+      padding:6px 12px; margin-bottom:12px; box-shadow:0 10px 24px rgba(11,53,102,.08); }
+    .brand-bar img { display:block; object-fit:contain; }
+    .brand-title strong { display:block; font-size:1rem; font-weight:800; color:var(--navy-ink); line-height:1.15; }
+    .brand-title small { display:block; font-size:.74rem; color:var(--ink-3); font-weight:600; }
+    [hidden] { display:none !important; }
+    button { font:inherit; font-weight:700; color:inherit; background:none; border:0; padding:0; min-height:45px; cursor:pointer; }
+    button:disabled { cursor:not-allowed; opacity:.55; }
+    button:focus-visible, textarea:focus-visible { outline:3px solid #1170d0; outline-offset:2px; }
+    article { border:2px solid #123c73; border-radius:24px; overflow:hidden; box-shadow:0 5px #123c73; background:#fff; }
+    .hero { background:#123f80; color:#fff; padding:17px 20px 20px; position:relative; }
+    .hero small { display:block; color:#ffe176; font-weight:700; font-size:13px; }
+    h1 { color:#fff; max-width:calc(100% - 52px); font-size:clamp(21px,6vw,29px); line-height:1.14; margin:7px 0 0; font-weight:800; letter-spacing:-.6px; }
+    h1:focus { outline:none; }
+    #bot { font-size:44px; position:absolute; right:18px; top:14px; transform-origin:50% 80%; }
+    #meter { display:flex; gap:6px; margin-top:17px; }
+    #meter i { flex:1; height:6px; background:#4970a4; border-radius:9px; }
+    #meter .on { background:#ffce39; }
+    form { padding:0 19px 18px; }
+    h2 { font-size:17px; line-height:1.35; margin:0; font-weight:700; letter-spacing:-.25px; }
+    section { padding:18px 0; }
+    section + section { border-top:1px solid #dbe4ed; }
+    p.lead { margin:14px 0 0; padding:10px 12px; background:#eaf4fe; border-radius:12px; font-size:15px; line-height:1.4; }
+    p.lead strong { display:block; }
+    #warn { color:#a13911; font-weight:700; margin:9px 0; font-size:14px; }
+    .stars { display:flex; align-items:center; margin:5px 0 2px; }
+    .stars button { font:38px/1 system-ui; flex:1; color:#ffc631; -webkit-text-stroke:1.1px #975305; }
+    .stars button.off { color:#fff; -webkit-text-stroke:1.1px #8d9fb9; }
+    .stars button[aria-pressed=true] { background:#fff1c5; border-radius:12px; }
+    .stars .choiceCount { width:50px; text-align:center; font-weight:750; font-size:13px; line-height:1.2; }
+    .stars .face { display:block; font-size:25px; }
+    .scale { display:flex; justify-content:space-between; font-weight:600; color:#516781; font-size:12px; margin-right:50px; }
+    .options { display:grid; gap:10px; margin-top:12px; }
+    .options.four { grid-template-columns:1fr 1fr; }
+    .options button { display:flex; align-items:center; gap:12px; border:2px solid #d5e1ef; border-radius:15px; padding:9px 12px;
+      font-size:15px; text-align:left; background:#f8fbff; line-height:1.28; }
+    .options span { font-size:27px; line-height:1.2; }
+    .options.four button { flex-direction:column; gap:5px; text-align:center; }
+    .options.four span { font-size:34px; }
+    .options button[aria-pressed=true] { border-color:#10754c; color:#0c5b3e; background:#ddf8e9; box-shadow:0 2px #10754c; }
+    textarea { display:block; width:100%; border:2px solid #bfd3ed; border-radius:14px; padding:10px; margin-top:10px; font:inherit; resize:vertical; }
+    nav { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:7px; }
+    nav button { background:#edf4fb; border-radius:14px; padding:11px 16px; min-height:48px; }
+    #next { background:#ffce3c; box-shadow:0 3px #be7900; flex:auto; font-size:17px; color:#0b315e; }
+    .foot { text-align:center; margin:16px 0 0; font-size:14px; }
+    #done { padding:26px 20px 22px; text-align:center; }
+    #done .big { font-size:54px; }
+    #done h2 { font-size:22px; margin-top:8px; }
+    #done p { margin:8px 0 18px; color:#33527f; }
+    #again { background:#ffce3c; box-shadow:0 3px #be7900; border-radius:14px; padding:11px 22px; font-size:16px; color:#0b315e; }
+    @media(max-width:360px){ form{padding:0 14px 15px} section{padding:14px 0} .hero{padding:15px}
+      .options button{font-size:14px;padding:8px} .stars button{font-size:32px} .stars .choiceCount{width:42px} .scale{margin-right:42px} }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="brand-bar">
+      <img src="../assets/ruangguru-logo-color.png" width="46" height="26" alt="Ruangguru">
+      <img src="../assets/Code_and_Robo_Champs_-_Logo_HD.png" width="48" height="40" alt="Code and Robo Champs">
+      <div class="brand-title">
+        <strong>Holiday Class with Champions</strong>
+        <small>Code &amp; Robo Champs</small>
+      </div>
+    </header>
+
+    <article id="card">
+      <div class="hero">
+        <small id="step"></small>
+        <h1 id="title" tabindex="-1"></h1>
+        <span id="bot" aria-hidden="true">🤖</span>
+        <div id="meter" aria-hidden="true"></div>
+      </div>
+      <form id="form" novalidate>
+        <p class="lead" id="hint" hidden><strong id="hintTitle"></strong>Semua sudah terisi 5 bintang. Ketuk bintang untuk mengubah nilai. Kalau sudah pas, kamu bisa langsung lanjut.</p>
+        <div id="questions"></div>
+        <p role="alert" id="warn"></p>
+        <nav><button id="back" type="button" aria-label="Kembali">←</button><button id="next" type="submit"></button></nav>
+      </form>
+      <div id="done" hidden>
+        <div class="big" aria-hidden="true">🎉</div>
+        <h2>Makasih ya, ceritamu sudah masuk!</h2>
+        <p>Coach dan Champions akan baca. Sampai ketemu di kelas berikutnya.</p>
+        <button id="again" type="button">Isi untuk teman</button>
+      </div>
+    </article>
+    <p class="foot">Ceritamu nggak memengaruhi apa pun. Jawab sesuai yang kamu rasakan.</p>
+  </main>
+
+  <script>
+    "use strict";
+    const DEFAULT_GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwd0ttwGzvtvzX42ZHaCsIpN8QUVP9_h3AI6P5RqvW_XQ6xMBTZejVdb5GojewkyE-j/exec";
+    const params = new URLSearchParams(location.search);
+    const GAS = (params.get("gas") || DEFAULT_GAS_WEB_APP_URL).trim();
+    const DEMO = params.get("demo") === "1";
+    const $ = (id) => document.getElementById(id);
+
+    const MATERI = [
+      ["🚣", "Robot Pendayung"],
+      ["⚽", "Robot Penendang"],
+      ["🏀", "Robot Pelempar Basket"],
+      ["💪", "Robot Pull-up"],
+    ];
+    const faces = ["😞", "🙁", "😐", "🙂", "😄"];
+    // Urutan harus sama dengan nps.gs: paham, nyaman, champions, kegiatan, ingin lagi
+    const prompts = [
+      ["Seberapa mudah kamu memahami penjelasan Coach?", "Susah banget", "Mudah banget"],
+      ["Seberapa nyaman kamu belajar bareng Coach?", "Nggak nyaman", "Nyaman banget"],
+      ["Seberapa seru main bareng Champions?", "Nggak seru", "Seru banget"],
+      ["Seberapa seru merakit dan coding robot hari ini?", "Nggak seru", "Seru banget"],
+      ["Seberapa pengin kamu ikut kelas ini lagi?", "Nggak pengin", "Pengin banget"],
+    ];
+    const headings = ["Kamu ikut kelas yang mana?", "Tentang Coach dan Champions", "Saat belajar", "Giliranmu cerita"];
+    const count = headings.length;
+
+    const newId = () => (crypto.randomUUID ? crypto.randomUUID() : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+      const r = (Math.random() * 16) | 0; return (c === "x" ? r : (r & 3) | 8).toString(16); }));
+    function fresh() {
+      const m = Number(params.get("m"));
+      return { attempt: newId(), step: m >= 1 && m <= 4 ? 1 : 0, materi: m >= 1 && m <= 4 ? MATERI[m - 1][1] : "",
+        stars: Array(5).fill(null), difficulty: "", practice: "", message: "", idea: "" };
+    }
+    let draft = fresh();
+
+    const motion = (el, frames, ms) => { if (el.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) el.animate(frames, { duration: ms, easing: "ease-out" }); };
+    const pop = (el) => motion(el, [{ transform: "scale(.87)" }, { transform: "scale(1.17) rotate(-5deg)" }, { transform: "scale(1)" }], 310);
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+    function rating(i) {
+      const [q, low, high] = prompts[i];
+      const v = draft.stars[i] ?? 5;
+      return `<section><h2>${q}</h2>
+        <div class="stars" role="group" aria-label="${q}" data-rate="${i}">
+          ${[1, 2, 3, 4, 5].map((n) => `<button type="button" aria-label="${n} bintang" data-star="${n}" class="${n > v ? "off" : ""}" aria-pressed="${v === n}">★</button>`).join("")}
+          <span class="choiceCount" aria-live="polite"><span class="face" aria-hidden="true">${faces[v - 1]}</span><span class="number">${v}/5</span></span>
+        </div><div class="scale"><span>${low}</span><span>${high}</span></div></section>`;
+    }
+    function choices(key, q, items, four) {
+      return `<section><h2>${q}</h2>
+        <div class="options ${four ? "four" : ""}" role="group" aria-label="${q}" data-key="${key}">
+          ${items.map(([icon, value, label]) => `<button type="button" data-choice="${esc(value)}" aria-pressed="${value === draft[key]}"><span aria-hidden="true">${icon}</span>${esc(label || value)}</button>`).join("")}
+        </div></section>`;
+    }
+    function note(key, title) {
+      return `<section><h2><label for="n-${key}">${title}</label></h2><textarea name="${key}" id="n-${key}" rows="3" maxlength="500"></textarea></section>`;
+    }
+
+    function draw() {
+      const s = draft.step;
+      $("step").textContent = (s + 1) + " dari " + count;
+      $("title").textContent = headings[s];
+      $("hint").hidden = s === 0;
+      $("hintTitle").textContent = s === 1 ? "Mau kasih Coach dan Champions berapa bintang?" : "Berapa bintang pilihanmu?";
+      $("meter").innerHTML = Array.from({ length: count }, (_, i) => `<i class="${i <= s ? "on" : ""}"></i>`).join("");
+      $("warn").textContent = "";
+      $("back").hidden = s === 0 || (s === 1 && Number(params.get("m")) >= 1 && Number(params.get("m")) <= 4);
+      $("next").textContent = s === count - 1 ? "Kirim dan selesai" : "Lanjut  →";
+      let html = "";
+      if (s === 0) html = choices("materi", "Pilih robot yang kamu buat hari ini.", MATERI.map(([i, n]) => [i, n]), true);
+      else if (s === 1) html = [0, 1, 2].map(rating).join("");
+      else if (s === 2) html = rating(3) +
+        choices("difficulty", "Gimana tantangan hari ini?", [["😴", "Terlalu mudah"], ["😄", "Pas", "Pas buat aku"], ["🤔", "Agak sulit"], ["😵‍💫", "Sulit banget"]], true) +
+        choices("practice", "Kamu kebagian mencoba robotnya sendiri, nggak?", [["👀", "Belum", "Belum, aku lebih banyak melihat teman."], ["🤏", "Sebentar", "Sudah, tapi cuma sebentar."], ["🙌", "Cukup", "Sudah, waktunya cukup buat aku."]]);
+      else html = rating(4) + "<p style='margin:9px 0;font-size:14px'>Dua pertanyaan ini boleh kamu lewati.</p>" +
+        note("message", "Ada pesan untuk Coach dan Champions?") + note("idea", "Kalau ada kelas lagi, kamu pengin bikin robot apa?");
+      $("questions").innerHTML = html;
+      document.querySelectorAll("textarea").forEach((t) => { t.value = draft[t.name]; t.oninput = () => { draft[t.name] = t.value; }; });
+      $("title").focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+      motion($("questions"), [{ opacity: 0, transform: "translateX(14px)" }, { opacity: 1, transform: "translateX(0)" }], 210);
+      motion($("bot"), [{ transform: "rotate(-10deg)" }, { transform: "translateY(-7px) rotate(9deg)" }, { transform: "rotate(0)" }], 450);
+    }
+
+    $("questions").onclick = (e) => {
+      const b = e.target.closest("button");
+      if (!b || $("next").disabled) return;
+      const row = b.parentElement;
+      row.querySelectorAll("button").forEach((el) => el.setAttribute("aria-pressed", el === b));
+      if (b.dataset.star) {
+        const n = Number(b.dataset.star);
+        draft.stars[row.dataset.rate] = n;
+        row.querySelectorAll("button").forEach((el, i) => el.classList.toggle("off", i >= n));
+        const face = row.querySelector(".face");
+        face.textContent = faces[n - 1];
+        row.querySelector(".number").textContent = n + "/5";
+        pop(face); pop(b);
+      } else {
+        draft[row.dataset.key] = b.dataset.choice;
+        pop(b.querySelector("span"));
+        $("warn").textContent = "";
+      }
+    };
+    $("back").onclick = () => { if (draft.step > 0) { draft.step--; draw(); } };
+
+    async function post(body) {
+      if (DEMO) { await new Promise((r) => setTimeout(r, 500)); return { ok: true }; }
+      const res = await fetch(GAS, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) });
+      return res.json();
+    }
+
+    $("form").onsubmit = async (e) => {
+      e.preventDefault();
+      if ($("next").disabled) return;
+      if (draft.step === 0 && !draft.materi) { $("warn").textContent = "Pilih robot yang kamu buat dulu, ya."; return; }
+      if (draft.step === 2 && (!draft.difficulty || !draft.practice)) { $("warn").textContent = "Pilih satu jawaban untuk tiap pertanyaan dulu, ya."; return; }
+      if (draft.step < count - 1) { draft.step++; draw(); return; }
+      const controls = $("form").querySelectorAll("button,textarea");
+      controls.forEach((el) => (el.disabled = true));
+      $("next").textContent = "Mengirim…";
+      try {
+        const r = await post({ action: "submitNps", attempt: draft.attempt, materi: draft.materi, stars: draft.stars,
+          difficulty: draft.difficulty, practice: draft.practice, message: draft.message, idea: draft.idea });
+        if (!r.ok) throw new Error(r.message || "gagal");
+      } catch (err) {
+        controls.forEach((el) => (el.disabled = false));
+        $("warn").textContent = "Ceritamu belum terkirim. Cek internetmu, lalu coba lagi.";
+        $("next").textContent = "Kirim lagi";
+        return;
+      }
+      controls.forEach((el) => (el.disabled = false));
+      document.querySelector(".hero").hidden = true;
+      $("form").hidden = true;
+      $("done").hidden = false;
+      pop($("done").querySelector(".big"));
+    };
+    $("again").onclick = () => {
+      draft = fresh();
+      document.querySelector(".hero").hidden = false;
+      $("form").hidden = false;
+      $("done").hidden = true;
+      draw();
+    };
+    draw();
+  </script>
+</body>
+</html>
