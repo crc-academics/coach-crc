@@ -297,11 +297,16 @@
     #vFeedback section+section {border-top:1px solid #dbe4ed}
     #vFeedback button {background:none;border:0;padding:0;min-height:45px}
     #vFeedback button:focus-visible, #vFeedback select:focus-visible, #vFeedback textarea:focus-visible {outline:3px solid #1170d0;outline-offset:2px}
-    #vFeedback .stars {margin:8px 0 2px;justify-content:flex-start}
+    #vFeedback #ratingHint {margin:14px 0 0;padding:10px 12px;background:#eaf4fe;border-radius:12px;font-size:15px;line-height:1.4}
+    #vFeedback #ratingHint strong {display:block}
+    #vFeedback #ratingHint:not([hidden]) + #questions section {padding:13px 0}
+    #vFeedback .stars {margin:5px 0 2px;justify-content:flex-start}
+    #vFeedback .stars button[aria-pressed=true] {background:#fff1c5;border-radius:12px}
+    #vFeedback .stars .choiceCount {width:50px;text-align:center;font-weight:750;font-size:13px;line-height:1.2}
+    #vFeedback .stars .face {display:block;font-size:25px}
     #vFeedback .stars button {font:38px/1 system-ui;flex:1;color:#ffc631;-webkit-text-stroke:1.1px #975305}
     #vFeedback .stars button.off {color:white;-webkit-text-stroke:1.1px #8d9fb9}
-    #vFeedback .face {width:46px;font-size:32px;text-align:right}
-    #vFeedback .scale {font-weight:600;color:#516781;font-size:12px;margin-right:46px}
+    #vFeedback .scale {font-weight:600;color:#516781;font-size:12px;margin-right:50px}
     #vFeedback .options {display:grid;gap:10px;margin-top:12px}
     #vFeedback .four {grid-template-columns:1fr 1fr}
     #vFeedback .options button {display:flex;align-items:center;gap:12px;border:2px solid #d5e1ef;border-radius:15px;padding:9px 12px;font-size:15px;text-align:left;background:#f8fbff;line-height:1.28}
@@ -317,7 +322,9 @@
     #vFeedback section {padding:14px 0}
     #vFeedback .hero {padding:15px}
     #vFeedback .options button {font-size:14px;padding:8px}
-    #vFeedback .stars button {font-size:33px}}
+    #vFeedback .stars button {font-size:32px}
+    #vFeedback .stars .choiceCount {width:42px}
+    #vFeedback .scale {margin-right:42px}}
 
   </style>
 </head>
@@ -438,6 +445,7 @@
           <div id="meter" aria-hidden="true"></div>
         </div>
         <form id="feedbackForm">
+          <p id="ratingHint" hidden><strong id="ratingPrompt"></strong>Untuk 3 bintang, ketuk bintang ketiga dari kiri. Kalau dilewati, nilainya 5.</p>
           <div id="questions"></div>
           <p role="alert" id="warn"></p>
           <nav><button id="back" type="button" aria-label="Kembali">←</button><button id="next" type="submit"></button></nav>
@@ -855,11 +863,11 @@
       ];
       function rating(i) {
         const [question, low, high] = prompts[i];
-        const value = draft.stars[i] ?? 5;
+        const value = draft.stars[i] ?? 0;
         return `<section><h2>${question}</h2>
-          <div class="stars" role="group" aria-label="${question}" data-rate="${i}">
+          <div class="stars" role="group" aria-label="${question}" aria-describedby="ratingHint" data-rate="${i}">
             ${[1, 2, 3, 4, 5].map((n) => `<button type="button" aria-label="${n} bintang" data-star="${n}" class="${n > value ? "off" : ""}" aria-pressed="${draft.stars[i] === n}">★</button>`).join("")}
-            <span class="face" aria-hidden="true">${faces[value - 1]}</span>
+            <span class="choiceCount" aria-live="polite"><span class="face" aria-hidden="true">${faces[value - 1] || ""}</span><span class="number">${value ? value + "/5" : ""}</span></span>
           </div><div class="scale"><span>${low}</span><span>${high}</span></div></section>`;
       }
       function choices(key, question, items) {
@@ -885,6 +893,10 @@
         const step = draft.step;
         $("fbStep").textContent = (day2 ? "Day 2" : "Day 1") + " · " + (step + 1) + " dari " + count;
         $("fbTitle").textContent = headings[step];
+        $("ratingHint").hidden = step === 2 || step === 3;
+        $("ratingPrompt").textContent = step === 0
+          ? "Mau kasih Coach berapa bintang? Ketuk pilihanmu di tiap baris."
+          : "Pilih 1–5 bintang untuk tiap pertanyaan.";
         $("meter").innerHTML = Array.from(
           { length: count },
           (_, i) => '<i class="' + (i <= step ? "on" : "") + '"></i>',
@@ -963,6 +975,7 @@
           row.querySelectorAll("button").forEach((el, i) => el.classList.toggle("off", i >= n));
           const face = row.querySelector(".face");
           face.textContent = faces[n - 1];
+          row.querySelector(".number").textContent = n + "/5";
           pop(face);
           pop(b);
         } else {
