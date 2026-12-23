@@ -1026,6 +1026,11 @@ function doGet(e) {
       return jsonResponse({ ok: true, message: "Report card dijadwalkan, cek kolom Report Card di tab Absen-Anak." });
     }
 
+    // Dashboard Ruang Coach: data satu coach dari SSOT 2 dan SSOT 4 (lihat dashboard.gs)
+    if (action === "dashboardData") {
+      return jsonResponse(handleDashboardData(String((e.parameter && e.parameter.email) || "")));
+    }
+
     if (action === "myClasses") {
       const mail = String((e.parameter && e.parameter.email) || "").trim().toLowerCase();
       return jsonResponse(listClassesForCoach(ss, mail));
