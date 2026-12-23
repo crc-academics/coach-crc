@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ruang Coach | Code &amp; Robo Champs By Ruangguru</title>
+  <link rel="icon" href="assets/kv/Code_and_Robo_Champs_-_Logo_HD.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="crc-theme.claude.css">
+</head>
+<body class="is-home">
+  <div class="bg-deco" aria-hidden="true">
+    <span class="poly p-mint"></span>
+    <span class="poly p-salmon"></span>
+    <span class="poly p-blue"></span>
+    <img class="bg-hud" src="assets/brosur/hud-ring.png" width="560" height="555" alt="">
+  </div>
+
+  <header id="mobileTopbar" class="mobile-topbar">
+    <div class="m-top-left">
+      <button type="button" id="mBackBtn" class="btn btn-ghost btn-sm m-back-btn" onclick="goView('home')">&#8592; Kelasku</button>
+      <button type="button" class="m-brand" onclick="goView('home')" aria-label="Beranda Kelasku">
+        <img src="assets/kv/ruangguru-logo-color.png" width="42" height="24" alt="Ruangguru">
+        <img src="assets/kv/Code_and_Robo_Champs_-_Logo_HD.png" width="40" height="32" alt="Code and Robo Champs">
+        <span class="m-brand-name">Ruang Coach</span>
+      </button>
+    </div>
+    <div class="m-top-right">
+      <span id="mAvatar" class="avatar sm" aria-hidden="true">AP</span>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="goView('login')">Ganti akun</button>
+    </div>
+  </header>
+
+  <div id="appShell" class="app-shell">
+    <aside id="appSidebar" class="sidebar is-collapsed" aria-label="Navigasi utama">
+      <div class="sb-head">
+        <button type="button" class="sb-brand" onclick="goView('home')" aria-label="Beranda Kelasku" title="Beranda Kelasku">
+          <img src="assets/kv/Code_and_Robo_Champs_-_Logo_HD.png" width="42" height="34" alt="Code and Robo Champs">
+          <span class="sb-brand-txt sb-fade">
+            <strong>Ruang Coach</strong>
+            <small>Code &amp; Robo Champs</small>
+          </span>
+        </button>
+        <button type="button" id="sidebarToggle" class="sb-toggle" onclick="toggleSidebar()" aria-expanded="false" aria-label="Lebarkan sidebar" title="Lebarkan atau ciutkan menu">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <rect x="2.5" y="3.5" width="15" height="13" rx="2.5" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M7.5 3.5v13" stroke="currentColor" stroke-width="1.8"/>
+          </svg>
+        </button>
+      </div>
+
+      <nav id="sidebarNav" class="sb-nav" aria-label="Menu Ruang Coach"></nav>
+
+      <div class="sb-foot">
+        <div class="sb-who">
+          <span id="sbAvatar" class="avatar" aria-hidden="true">AP</span>
+          <div class="sb-who-txt sb-fade">
+            <strong id="sbName">Coach Andi Pratama</strong>
+            <small id="sbBranch">Mall Taman Anggrek</small>
+          </div>
+        </div>
+        <button type="button" class="sb-logout" onclick="goView('login')" aria-label="Ganti akun coach" title="Ganti akun coach">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M12.5 5.5V4a1.5 1.5 0 0 0-1.5-1.5H4.5A1.5 1.5 0 0 0 3 4v12a1.5 1.5 0 0 0 1.5 1.5H11a1.5 1.5 0 0 0 1.5-1.5v-1.5M8.5 10h9m0 0-2.5-2.5M17.5 10 15 12.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="sb-fade">Ganti akun</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="main-wrap">
+      <header id="desktopTopbar" class="desktop-topbar desktop-only">
+        <button type="button" class="top-brand" onclick="goView('home')" aria-label="Beranda Ruang Coach CRC">
+          <img src="assets/kv/Code_and_Robo_Champs_-_Logo_HD.png" width="46" height="37" alt="Code and Robo Champs">
+          <span class="top-brand-txt">
+            <strong>Ruang Coach</strong>
+            <small id="topBranch">Mall Taman Anggrek</small>
+          </span>
+        </button>
+        <div class="search-wrap">
+          <svg class="search-ic" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M13.5 13.5 17 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+          <label for="globalSearch" class="sr-only">Cari kelas atau materi pertemuan</label>
+          <input id="globalSearch" type="search" class="search-input" placeholder="Cari kelas, topik pertemuan, atau misi..." oninput="onGlobalSearch(this.value)">
+        </div>
+        <div class="top-right">
+          <div id="topStatusPill" class="pill pill-soft c-navy">2 kelas aktif</div>
+          <div class="top-coach">
+            <img src="assets/kv/ruangguru-logo-color.png" width="44" height="25" alt="Ruangguru">
+            <span id="topAvatar" class="avatar sm" aria-hidden="true">AP</span>
+            <span id="topName" class="who-name">Coach Andi Pratama</span>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="goView('login')">Ganti akun</button>
+          </div>
+        </div>
+      </header>
+
+      <main id="mainStage" class="main-stage">
+        <section id="view-login" class="view" aria-label="Masuk">
+          <div class="login-wrap">
+            <div class="login-grid">
+              <div class="cover">
+                <span class="q-blue" aria-hidden="true"></span>
+                <span class="q-yellow" aria-hidden="true"></span>
+                <img class="hud" src="assets/brosur/hud-ring.png" width="470" height="466" alt="" aria-hidden="true">
+                <img class="holo-r" src="assets/brosur/holo-blue.png" width="150" height="123" alt="" aria-hidden="true">
+                <img class="sp1" src="assets/brosur/spark-orange.png" width="34" height="34" alt="" aria-hidden="true">
+                <img class="sp2" src="assets/brosur/spark-yellow.png" width="26" height="26" alt="" aria-hidden="true">
+                <div class="cover-top">
+                  <img class="crc-logo" src="assets/kv/Code_and_Robo_Champs_-_Logo_HD.png" width="150" height="121" alt="Code and Robo Champs By Ruangguru" fetchpriority="high">
+                  <div class="cover-title"><h1>Ruang Coach</h1></div><br>
+                  <span class="cover-sub">Catat kelas, kirim laporan, pantau Pit-Stop</span>
+                </div>
+                <div class="cover-people" aria-hidden="true">
+                  <span class="blob-o"></span>
+                  <span class="blob-g"></span>
+                  <span class="blob-p"></span>
+                  <img class="person p-l" src="assets/brosur/person-left.png" width="156" height="300" alt="">
+                  <img class="person p-r" src="assets/brosur/person-right.png" width="200" height="300" alt="">
+                  <img class="person p-c" src="assets/brosur/person-center.png" width="239" height="340" alt="">
+                  <img class="r-l" src="assets/brosur/robot-cutebot.png" width="190" height="190" alt="">
+                  <img class="r-r" src="assets/kv/KV_Robo_Champs-06.png" width="180" height="152" alt="">
+                </div>
+              </div>
+
+              <div class="box c-navy accounts">
+                <h2>Masuk sebagai coach</h2>
+                <p class="box-sub">Prototype: pilih akun contoh. Versi asli memakai login Google Ruangguru.</p>
+                <button type="button" class="account-btn" onclick="loginAs('andi')">
+                  <span class="avatar">AP</span>
+                  <span><strong>Coach Andi Pratama</strong><span class="mail">andi.pratama@ruangguru.com · 2 kelas</span></span>
+                  <span class="pill pill-dark go">Masuk</span>
+                </button>
+                <button type="button" class="account-btn" onclick="loginAs('siti')">
+                  <span class="avatar">SR</span>
+                  <span><strong>Coach Siti Rahma</strong><span class="mail">siti.rahma@ruangguru.com · 1 kelas</span></span>
+                  <span class="pill pill-dark go">Masuk</span>
+                </button>
+                <button type="button" class="account-btn" onclick="loginAs('dimas')">
+                  <span class="avatar">DM</span>
+                  <span><strong>Coach Dimas</strong><span class="mail">dimas.baru@ruangguru.com · belum ada kelas</span></span>
+                  <span class="pill pill-dark go">Masuk</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="view-home" class="view" aria-label="Beranda Kelasku">
+          <div id="homeContent"></div>
+        </section>
+
+        <section id="view-class" class="view" aria-label="Ruang kelas">
+          <div id="classContent"></div>
+        </section>
+
+        <section id="view-materi" class="view" aria-label="Kurikulum dan materi">
+          <div id="materiContent"></div>
+        </section>
+
+        <section id="view-pendukung" class="view" aria-label="Pendukung mengajar">
+          <div id="pendukungContent"></div>
+        </section>
+
+        <section id="view-ketersediaan" class="view" aria-label="Ketersediaan mengajar dan badge">
+          <div id="ketersediaanContent"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js" defer></script>
+  <script src="crc-dashboard.claude.js" defer></script>
+  <script src="crc-live.claude.js" defer></script>
+</body>
+</html>
